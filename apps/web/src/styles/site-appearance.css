@@ -60,12 +60,24 @@ body { color: var(--ink); }
 .resume-card { border-color: var(--panel-line); }
 .error-state { color: var(--warning-ink); }
 @media(max-width:800px) {
-  body .site-header { height: auto; min-height: 68px; }
-  .site-header .header-inner { grid-template-columns: minmax(0,1fr) auto; gap: 10px 16px; padding-block: 14px 10px; }
-  .site-appearance { grid-column: 2; grid-row: 1; }
-  .site-header .site-nav { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; width: 100%; gap: 2px; }
-  .site-header .site-nav a { padding-inline: 8px; }
-  .site-header .site-nav .site-nav-admin { margin-left: 0; }
+  body .site-header { height: auto; min-height: 64px; }
+  .site-header .header-inner { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px; padding-block: 8px; }
+  .site-header .site-nav {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-start;
+    min-width: 0;
+    width: 100%;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-inline: contain;
+  }
+  .site-header .site-nav::-webkit-scrollbar { display: none; }
+  .site-header .site-nav a { flex-shrink: 0; min-height: 32px; padding: 5px 8px; font-size: 12px; }
+  .site-header .site-nav .site-nav-admin { margin-left: 2px; }
+  .site-appearance { grid-column: 3; grid-row: 1; }
+  .site-appearance > summary { min-height: 36px; padding: 6px 9px; gap: 6px; }
 }
 /* The webview supplies navigation; keep the same display control reachable. */
 html.in-miniprogram .site-header { display: block; min-height: 54px; height: auto; border: 0; }

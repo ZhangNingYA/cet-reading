@@ -4,6 +4,8 @@ type Theme = typeof themes[number];
 const picker = document.querySelector<HTMLDetailsElement>('[data-site-appearance]');
 const trigger = picker?.querySelector('summary');
 const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-site-theme]')];
+const mobileNav = document.querySelector<HTMLElement>('.site-nav');
+const currentNavLink = mobileNav?.querySelector<HTMLElement>('[aria-current="page"]');
 const colors: Record<Theme, string> = { paper: '#faf9f5', light: '#f5f6f7', sage: '#f0f3ec', night: '#202326' };
 function apply(theme: Theme, save = false) {
   document.documentElement.dataset.siteTheme = theme;
@@ -30,3 +32,6 @@ picker?.addEventListener('focusout', event => {
 window.addEventListener('storage', event => {
   if (event.key === storageKey) apply(themes.find(theme => theme === event.newValue) || 'paper');
 });
+if (mobileNav && currentNavLink && window.matchMedia('(max-width: 800px)').matches) {
+  requestAnimationFrame(() => currentNavLink.scrollIntoView({ block: 'nearest', inline: 'center' }));
+}
