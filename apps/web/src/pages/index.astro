@@ -23,7 +23,14 @@ const collections: Record<string, { label: string; note: string }> = {
       {homeSections.map(section => (
         <a class="section-entry" href={`/${section.slug}/`}>
           <span class="home-entry-label">{collections[section.slug].label}</span>
-          <span class="home-entry-note" data-board-note={section.slug}>{collections[section.slug].note}</span>
+          <span class="home-entry-meta">
+            <span class="home-entry-note" data-board-note={section.slug}>{collections[section.slug].note}</span>
+            {section.slug === 'cet4' && (
+              <span class="home-entry-countdown" data-cet4-countdown role="timer" aria-label="距离下一场四级考试">
+                <span>距考试</span><strong data-cet4-countdown-days>--</strong><span>天</span>
+              </span>
+            )}
+          </span>
           <span class="home-entry-arrow" aria-hidden="true">↗</span>
         </a>
       ))}
@@ -40,4 +47,7 @@ const collections: Record<string, { label: string; note: string }> = {
     </section>
   </section>
 </Layout>
-<script>import '../scripts/home';</script>
+<script>
+  import '../scripts/home';
+  import '../scripts/cet4-countdown';
+</script>

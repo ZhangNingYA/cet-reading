@@ -1,13 +1,6 @@
-const countdown = document.querySelector<HTMLElement>('[data-cet4-countdown]');
+const countdowns = [...document.querySelectorAll<HTMLElement>('[data-cet4-countdown]')];
 
-if (countdown) {
-  const dateLabel = countdown.querySelector<HTMLElement>('[data-cet4-countdown-date]');
-  const stateLabel = countdown.querySelector<HTMLElement>('[data-cet4-countdown-state]');
-  const days = countdown.querySelector<HTMLElement>('[data-cet4-countdown-days]');
-  const hours = countdown.querySelector<HTMLElement>('[data-cet4-countdown-hours]');
-  const minutes = countdown.querySelector<HTMLElement>('[data-cet4-countdown-minutes]');
-  const seconds = countdown.querySelector<HTMLElement>('[data-cet4-countdown-seconds]');
-
+if (countdowns.length) {
   // The written dates keep the countdown aligned with the published CET schedule.
   const examDates = [
     '2026-12-12T09:00:00+08:00',
@@ -34,6 +27,7 @@ if (countdown) {
   }
 
   function updateDateLabel(target: Date) {
+    const dateLabel = countdowns[0].querySelector<HTMLElement>('[data-cet4-countdown-date]');
     if (!dateLabel) return;
     const parts = new Intl.DateTimeFormat('zh-CN', {
       timeZone: 'Asia/Shanghai',
@@ -56,11 +50,18 @@ if (countdown) {
     const hourValue = Math.floor((totalSeconds % 86_400) / 3_600);
     const minuteValue = Math.floor((totalSeconds % 3_600) / 60);
     const secondValue = totalSeconds % 60;
-    if (days) days.textContent = String(dayValue).padStart(2, '0');
-    if (hours) hours.textContent = String(hourValue).padStart(2, '0');
-    if (minutes) minutes.textContent = String(minuteValue).padStart(2, '0');
-    if (seconds) seconds.textContent = String(secondValue).padStart(2, '0');
-    if (stateLabel) stateLabel.textContent = '距离开考还有';
+    for (const countdown of countdowns) {
+      const days = countdown.querySelector<HTMLElement>('[data-cet4-countdown-days]');
+      const hours = countdown.querySelector<HTMLElement>('[data-cet4-countdown-hours]');
+      const minutes = countdown.querySelector<HTMLElement>('[data-cet4-countdown-minutes]');
+      const seconds = countdown.querySelector<HTMLElement>('[data-cet4-countdown-seconds]');
+      const stateLabel = countdown.querySelector<HTMLElement>('[data-cet4-countdown-state]');
+      if (days) days.textContent = String(dayValue).padStart(2, '0');
+      if (hours) hours.textContent = String(hourValue).padStart(2, '0');
+      if (minutes) minutes.textContent = String(minuteValue).padStart(2, '0');
+      if (seconds) seconds.textContent = String(secondValue).padStart(2, '0');
+      if (stateLabel) stateLabel.textContent = '距离开考还有';
+    }
     updateDateLabel(target);
   }
 
