@@ -15,8 +15,26 @@ const collection = {
 
 <section class="library-section container" id="library" data-api-base={apiBase} data-exam-levels={JSON.stringify(examLevels)} data-section-slug={section.slug} aria-labelledby="library-title">
   <header class="catalog-introduction">
-    <h1 id="library-title">{collection}</h1>
+    <div>
+      <p class="catalog-eyebrow">CET Reading · 真题目录</p>
+      <h1 id="library-title">{collection}</h1>
+    </div>
   </header>
+  {section.slug === 'cet4' && (
+    <section class="cet4-countdown" data-cet4-countdown aria-labelledby="cet4-countdown-title">
+      <div class="cet4-countdown-copy">
+        <p class="cet4-countdown-kicker">CET-4 · 下一场考试</p>
+        <h2 id="cet4-countdown-title" data-cet4-countdown-date>2026 年 12 月 12 日 · 星期六</h2>
+        <p class="cet4-countdown-meta"><span data-cet4-countdown-state>距离开考还有</span><span aria-hidden="true">·</span><span>北京时间 09:00 开考</span></p>
+      </div>
+      <div class="cet4-countdown-clock" data-cet4-countdown-clock role="timer" aria-label="距离四级考试的时间">
+        <div class="cet4-countdown-unit"><strong data-cet4-countdown-days>--</strong><span>天</span></div>
+        <div class="cet4-countdown-unit"><strong data-cet4-countdown-hours>--</strong><span>时</span></div>
+        <div class="cet4-countdown-unit"><strong data-cet4-countdown-minutes>--</strong><span>分</span></div>
+        <div class="cet4-countdown-unit"><strong data-cet4-countdown-seconds>--</strong><span>秒</span></div>
+      </div>
+    </section>
+  )}
   <div class="resume-card" id="resume-card" hidden aria-live="polite"></div>
   <div class="library-content">
     <aside class="catalog-sidebar" aria-label="试卷年份">
@@ -49,4 +67,5 @@ const collection = {
 
 <script>
   import '../scripts/paper-library.js';
+  import '../scripts/cet4-countdown';
 </script>
