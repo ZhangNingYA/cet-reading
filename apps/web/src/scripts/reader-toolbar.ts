@@ -17,8 +17,9 @@ export function createReaderToolbar(target: HTMLElement, options: { appearanceOn
           fullscreenButton.title = '当前浏览器无法进入全屏';
         });
     });
+    const modeSwitch = root.querySelector<HTMLElement>('.mode-switch');
     const actions = root.querySelector<HTMLElement>('[data-reader-actions]');
-    (actions ?? details).append(fullscreenButton);
+    (modeSwitch ?? actions ?? details).append(fullscreenButton);
     fullscreenChange = () => {
       const active = document.fullscreenElement === document.documentElement;
       fullscreenButton.textContent = active ? '退出全屏' : '全屏';

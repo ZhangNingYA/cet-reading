@@ -22,9 +22,9 @@
 .reading-room .news-attribution { margin: 5px 0 0; color: var(--quiet); font-size: 11px; line-height: 1.7; }
 .reading-room .mode-switch { align-items: center; border: 1px solid var(--line); background: transparent; }
 .reading-room .mode-switch button.active { background: var(--paper); color: var(--accent-deep); box-shadow: none; }
-.reading-fullscreen-button { min-height: 34px; padding: 5px 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 7px; background: transparent; font-size: 13px; white-space: nowrap; }
-.reading-fullscreen-button:hover { color: var(--ink); background: var(--paper-warm); }
-.reading-fullscreen-button[aria-pressed='true'] { color: var(--accent-deep); background: var(--paper); }
+.reading-fullscreen-button { min-height: 34px; padding: 6px 20px; color: var(--muted); border: 0; border-radius: 7px; background: transparent; font-size: var(--text-ui); line-height: 1.5; transition: background .15s, color .15s; white-space: nowrap; }
+.reading-fullscreen-button:hover { color: var(--ink); }
+.reading-fullscreen-button[aria-pressed='true'] { color: var(--accent-deep); background: white; box-shadow: 0 1px 5px #173d2a0d; font-weight: 550; }
 .reading-fullscreen-button[hidden] { display: none; }
 html:fullscreen, html:fullscreen body { background: var(--canvas); }
 html:fullscreen .site-header { display: none; }
@@ -122,7 +122,7 @@ html:fullscreen .reader-section { min-height: 100vh; }
   .reading-room .news-reader .reader-heading h1 { font-size: 1.5rem; }
   .reading-room .mode-switch { gap: 2px; padding: 3px; }
   .reading-room .mode-switch button { min-height: 34px; padding: 5px 10px; font-size: 13px; }
-  .reading-fullscreen-button { min-height: 34px; padding-inline: 9px; }
+  .reading-fullscreen-button { min-height: 34px; padding: 5px 10px; font-size: 13px; }
   .reading-mode-trigger { gap: 5px; min-height: 36px; padding-inline: 8px; }
   .reading-room .study-navigation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-block: 10px 0; }
   .reading-room .study-section-link { min-width: 0; min-height: 36px; padding: 6px 5px; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
