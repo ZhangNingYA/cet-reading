@@ -188,7 +188,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
   paneFooter.append(shortcuts, regenerate);
   pane.append(paneHeader, notice, paneBody, paneFooter);
   layout.append(documentColumn, pane);
-  const toolbar = createReaderToolbar(target);
+  const toolbar = createReaderToolbar(target, { fullscreen: ['CET4', 'CET6'].includes(paper.exam_level) });
   const progress = element('progress', 'reading-progress');
   progress.max = 100;
   progress.value = 0;
