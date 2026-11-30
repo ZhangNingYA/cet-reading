@@ -7,16 +7,20 @@ export function createReaderToolbar(target: HTMLElement, options: { appearanceOn
   if (!options.appearanceOnly) details.append(stats);
   const fullscreenButton = options.fullscreen ? document.createElement('button') : null;
   let fullscreenChange: (() => void) | undefined;
+  const toggleFullscreen = async () => {
+    if (!fullscreenButton || fullscreenButton.hidden) return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      fullscreenButton.title = '当前浏览器无法进入全屏';
+    }
+  };
   if (fullscreenButton) {
     fullscreenButton.type = 'button';
     fullscreenButton.className = 'reading-fullscreen-button';
     fullscreenButton.hidden = !document.documentElement.requestFullscreen || !document.exitFullscreen;
-    fullscreenButton.addEventListener('click', () => {
-      void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())
-        .catch(() => {
-          fullscreenButton.title = '当前浏览器无法进入全屏';
-        });
-    });
+    fullscreenButton.addEventListener('click', () => { void toggleFullscreen(); });
     const modeSwitch = root.querySelector<HTMLElement>('.mode-switch');
     const actions = root.querySelector<HTMLElement>('[data-reader-actions]');
     (modeSwitch ?? actions ?? details).append(fullscreenButton);
@@ -36,6 +40,7 @@ export function createReaderToolbar(target: HTMLElement, options: { appearanceOn
       const count = text.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g)?.length ?? 0;
       stats.textContent = count ? `${count.toLocaleString('zh-CN')} 词 · 约 ${Math.max(1, Math.ceil(count / 180))} 分钟` : '慢慢读，读懂每一句';
     },
+    toggleFullscreen,
     dispose() {
       if (fullscreenChange) document.removeEventListener('fullscreenchange', fullscreenChange);
       if (document.fullscreenElement === document.documentElement) void document.exitFullscreen().catch(() => {});

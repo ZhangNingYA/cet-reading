@@ -982,6 +982,11 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       return;
     }
     const key = event.key.toLowerCase();
+    if (key === 'x') {
+      event.preventDefault();
+      if (!event.repeat) void toolbar.toggleFullscreen();
+      return;
+    }
     if (key === 'q' || key === 'e') {
       event.preventDefault();
       cancelAnimationFrame(revealFrame);
