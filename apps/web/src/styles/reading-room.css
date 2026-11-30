@@ -27,8 +27,10 @@
 .reading-fullscreen-button[aria-pressed='true'] { color: var(--accent-deep); background: white; box-shadow: 0 1px 5px #173d2a0d; font-weight: 550; }
 .reading-fullscreen-button[hidden] { display: none; }
 html:fullscreen, html:fullscreen body { background: var(--canvas); }
-html:fullscreen .site-header { display: none; }
+html:fullscreen .site-header,
+html:fullscreen .reader-topline { display: none; }
 html:fullscreen .reader-section { min-height: 100vh; }
+html:fullscreen .reading-progress { top: 0; }
 
 .reading-stats { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .reading-mode-picker { position: relative; }
