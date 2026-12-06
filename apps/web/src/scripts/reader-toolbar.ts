@@ -7,29 +7,70 @@ export function createReaderToolbar(target: HTMLElement, options: { appearanceOn
   if (!options.appearanceOnly) details.append(stats);
   const fullscreenButton = options.fullscreen ? document.createElement('button') : null;
   let fullscreenChange: (() => void) | undefined;
+  let fallbackFullscreen = false;
+  let fullscreenButtonParent: HTMLElement | null = null;
+  let fullscreenButtonNextSibling: ChildNode | null = null;
+  const fullscreenElement = document.documentElement as unknown as {
+    requestFullscreen?: (options?: FullscreenOptions) => Promise<void>;
+  };
+  const fullscreenDocument = document as Document & { exitFullscreen?: () => Promise<void> };
+  const requestFullscreen = fullscreenElement.requestFullscreen?.bind(fullscreenElement);
+  const exitFullscreen = fullscreenDocument.exitFullscreen?.bind(fullscreenDocument);
+  const supportsFullscreen = Boolean(requestFullscreen && exitFullscreen);
+
+  const restoreFullscreenButton = () => {
+    if (!fullscreenButton || !fullscreenButtonParent || fullscreenButton.parentNode !== document.body) return;
+    fullscreenButtonParent.insertBefore(
+      fullscreenButton,
+      fullscreenButtonNextSibling?.parentNode === fullscreenButtonParent ? fullscreenButtonNextSibling : null,
+    );
+  };
+  const syncFullscreenState = () => {
+    const browserFullscreen = document.fullscreenElement === document.documentElement;
+    if (browserFullscreen) fallbackFullscreen = false;
+    const active = browserFullscreen || fallbackFullscreen;
+    document.documentElement.classList.toggle('reading-fullscreen', active);
+    if (fullscreenButton) {
+      if (active && fullscreenButton.parentNode !== document.body) document.body.append(fullscreenButton);
+      if (!active) restoreFullscreenButton();
+      fullscreenButton.textContent = active ? '退出全屏' : '全屏';
+      fullscreenButton.setAttribute('aria-pressed', String(active));
+      fullscreenButton.title = active ? '退出全屏（Esc）' : '进入全屏';
+    }
+  };
   const toggleFullscreen = async () => {
-    if (!fullscreenButton || fullscreenButton.hidden) return;
+    if (!fullscreenButton) return;
+    if (document.fullscreenElement) {
+      if (exitFullscreen) await exitFullscreen().catch(() => {});
+      return;
+    }
+    if (fallbackFullscreen) {
+      fallbackFullscreen = false;
+      syncFullscreenState();
+      return;
+    }
+    if (!supportsFullscreen) {
+      fallbackFullscreen = true;
+      syncFullscreenState();
+      return;
+    }
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
+      await requestFullscreen?.({ navigationUI: 'hide' });
     } catch {
-      fullscreenButton.title = '当前浏览器无法进入全屏';
+      fallbackFullscreen = true;
+      syncFullscreenState();
     }
   };
   if (fullscreenButton) {
     fullscreenButton.type = 'button';
     fullscreenButton.className = 'reading-fullscreen-button';
-    fullscreenButton.hidden = !document.documentElement.requestFullscreen || !document.exitFullscreen;
     fullscreenButton.addEventListener('click', () => { void toggleFullscreen(); });
     const modeSwitch = root.querySelector<HTMLElement>('.mode-switch');
     const actions = root.querySelector<HTMLElement>('[data-reader-actions]');
     (modeSwitch ?? actions ?? details).append(fullscreenButton);
-    fullscreenChange = () => {
-      const active = document.fullscreenElement === document.documentElement;
-      fullscreenButton.textContent = active ? '退出全屏' : '全屏';
-      fullscreenButton.setAttribute('aria-pressed', String(active));
-      fullscreenButton.title = active ? '退出全屏（Esc）' : '进入全屏';
-    };
+    fullscreenButtonParent = fullscreenButton.parentElement;
+    fullscreenButtonNextSibling = fullscreenButton.nextSibling;
+    fullscreenChange = syncFullscreenState;
     document.addEventListener('fullscreenchange', fullscreenChange);
     fullscreenChange();
   }
@@ -43,7 +84,10 @@ export function createReaderToolbar(target: HTMLElement, options: { appearanceOn
     toggleFullscreen,
     dispose() {
       if (fullscreenChange) document.removeEventListener('fullscreenchange', fullscreenChange);
-      if (document.fullscreenElement === document.documentElement) void document.exitFullscreen().catch(() => {});
+      if (document.fullscreenElement === document.documentElement && exitFullscreen) void exitFullscreen().catch(() => {});
+      fallbackFullscreen = false;
+      document.documentElement.classList.remove('reading-fullscreen');
+      restoreFullscreenButton();
       fullscreenButton?.remove();
       stats.remove();
       document.body.classList.remove('reading-room', 'reading-practice');
