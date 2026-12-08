@@ -244,7 +244,7 @@ export function createArticleChat(apiBase: string, target: ArticleChatTarget, ti
   details.addEventListener('toggle', () => {
     toggle.textContent = details.open ? '收起' : '展开';
     if (details.open && !disposed && document.activeElement === summary) {
-      input.focus({ preventScroll: true }); input.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      input.focus({ preventScroll: true }); input.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
   });
 

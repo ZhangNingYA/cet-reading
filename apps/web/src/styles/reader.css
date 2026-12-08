@@ -135,6 +135,7 @@
 
 /* Material and answers sit together on a wide screen. */
 .practice-form { min-width: 0; }
+.practice-form:has(.article-chat) { padding-bottom: 96px; }
 .practice-section { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; padding-bottom: 8px; }
 .practice-section.is-shared-section { grid-template-columns: minmax(0, 1fr); }
 .practice-section[data-section-kind='writing'] { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 780px; margin-inline: auto; border: 1px solid var(--line); border-radius: 14px; padding: 30px 34px; }
