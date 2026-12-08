@@ -8,8 +8,6 @@ export function createReaderToolbar(target: HTMLElement, options: { appearanceOn
   const fullscreenButton = options.fullscreen ? document.createElement('button') : null;
   let fullscreenChange: (() => void) | undefined;
   let fallbackFullscreen = false;
-  let fullscreenButtonParent: HTMLElement | null = null;
-  let fullscreenButtonNextSibling: ChildNode | null = null;
   const fullscreenElement = document.documentElement as unknown as {
     requestFullscreen?: (options?: FullscreenOptions) => Promise<void>;
   };
@@ -18,21 +16,13 @@ export function createReaderToolbar(target: HTMLElement, options: { appearanceOn
   const exitFullscreen = fullscreenDocument.exitFullscreen?.bind(fullscreenDocument);
   const supportsFullscreen = Boolean(requestFullscreen && exitFullscreen);
 
-  const restoreFullscreenButton = () => {
-    if (!fullscreenButton || !fullscreenButtonParent || fullscreenButton.parentNode !== document.body) return;
-    fullscreenButtonParent.insertBefore(
-      fullscreenButton,
-      fullscreenButtonNextSibling?.parentNode === fullscreenButtonParent ? fullscreenButtonNextSibling : null,
-    );
-  };
   const syncFullscreenState = () => {
     const browserFullscreen = document.fullscreenElement === document.documentElement;
     if (browserFullscreen) fallbackFullscreen = false;
     const active = browserFullscreen || fallbackFullscreen;
     document.documentElement.classList.toggle('reading-fullscreen', active);
     if (fullscreenButton) {
-      if (active && fullscreenButton.parentNode !== document.body) document.body.append(fullscreenButton);
-      if (!active) restoreFullscreenButton();
+      fullscreenButton.hidden = active;
       fullscreenButton.textContent = active ? '退出全屏' : '全屏';
       fullscreenButton.setAttribute('aria-pressed', String(active));
       fullscreenButton.title = active ? '退出全屏（Esc）' : '进入全屏';
@@ -68,8 +58,6 @@ export function createReaderToolbar(target: HTMLElement, options: { appearanceOn
     const modeSwitch = root.querySelector<HTMLElement>('.mode-switch');
     const actions = root.querySelector<HTMLElement>('[data-reader-actions]');
     (modeSwitch ?? actions ?? details).append(fullscreenButton);
-    fullscreenButtonParent = fullscreenButton.parentElement;
-    fullscreenButtonNextSibling = fullscreenButton.nextSibling;
     fullscreenChange = syncFullscreenState;
     document.addEventListener('fullscreenchange', fullscreenChange);
     fullscreenChange();
@@ -87,7 +75,6 @@ export function createReaderToolbar(target: HTMLElement, options: { appearanceOn
       if (document.fullscreenElement === document.documentElement && exitFullscreen) void exitFullscreen().catch(() => {});
       fallbackFullscreen = false;
       document.documentElement.classList.remove('reading-fullscreen');
-      restoreFullscreenButton();
       fullscreenButton?.remove();
       stats.remove();
       document.body.classList.remove('reading-room', 'reading-practice');

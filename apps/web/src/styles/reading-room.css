@@ -42,8 +42,6 @@ html:fullscreen .reader-section,
 html.reading-fullscreen .reader-section { min-height: 100vh; min-height: 100dvh; padding-top: env(safe-area-inset-top); padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 html:fullscreen .reading-progress,
 html.reading-fullscreen .reading-progress { top: 0; }
-html:fullscreen .reading-fullscreen-button,
-html.reading-fullscreen .reading-fullscreen-button { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 100; min-height: 40px; padding: 8px 12px; color: var(--ink); border: 1px solid var(--line); background: var(--paper); box-shadow: 0 4px 18px #173d2a16; }
 
 .reading-stats { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .reading-mode-picker { position: relative; }
