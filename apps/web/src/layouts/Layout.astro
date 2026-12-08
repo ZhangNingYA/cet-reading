@@ -29,9 +29,9 @@ const isHome = Astro.url.pathname === '/';
       try {
         const current = localStorage.getItem('cet-reading:appearance:v1');
         const old = JSON.parse(localStorage.getItem('cet-reading:reader-preferences') || '{}').theme;
-        const theme = ['paper', 'light', 'sage', 'night'].includes(current || old) ? current || old : 'paper';
+        const theme = ['paper', 'light', 'sage', 'classic', 'night'].includes(current || old) ? current || old : 'paper';
         document.documentElement.dataset.siteTheme = theme;
-        const colors = { paper: '#f4f1ea', light: '#eef2f3', sage: '#f3efec', night: '#24282a' };
+        const colors = { paper: '#f6efe6', light: '#eef3f1', sage: '#f3eff4', classic: '#f6f7f6', night: '#24262b' };
         document.querySelector('meta[name="theme-color"]').content = colors[theme];
       } catch {}
       const fromMiniProgram = new URLSearchParams(window.location.search).get('from') === 'miniprogram';
@@ -68,7 +68,7 @@ const isHome = Astro.url.pathname === '/';
           <div class="appearance-panel" role="group" aria-label="全站配色">
             <p>全站配色</p>
             <div class="appearance-options">
-              {[{id:'paper',name:'暖纸',note:'柔和米白'}, {id:'light',name:'雾蓝',note:'安静冷灰'}, {id:'sage',name:'浅茶',note:'温润灰棕'}, {id:'night',name:'夜墨',note:'低亮深色'}].map(theme => (
+              {[{id:'paper',name:'暖杏',note:'温暖耐读'}, {id:'light',name:'云雾',note:'舒适安静'}, {id:'sage',name:'黛紫',note:'高级潮流'}, {id:'classic',name:'标准',note:'清爽白底'}, {id:'night',name:'夜墨',note:'低亮深色'}].map(theme => (
                 <button type="button" data-site-theme={theme.id} aria-pressed={theme.id === 'paper'}><span class="appearance-preview" aria-hidden="true">Aa</span><span><strong>{theme.name}</strong><small>{theme.note}</small></span></button>
               ))}
             </div>

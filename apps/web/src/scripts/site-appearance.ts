@@ -1,12 +1,12 @@
 const storageKey = 'cet-reading:appearance:v1';
-const themes = ['paper', 'light', 'sage', 'night'] as const;
+const themes = ['paper', 'light', 'sage', 'classic', 'night'] as const;
 type Theme = typeof themes[number];
 const picker = document.querySelector<HTMLDetailsElement>('[data-site-appearance]');
 const trigger = picker?.querySelector('summary');
 const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-site-theme]')];
 const mobileNav = document.querySelector<HTMLElement>('.site-nav');
 const currentNavLink = mobileNav?.querySelector<HTMLElement>('[aria-current="page"]');
-const colors: Record<Theme, string> = { paper: '#f4f1ea', light: '#eef2f3', sage: '#f3efec', night: '#24282a' };
+const colors: Record<Theme, string> = { paper: '#f6efe6', light: '#eef3f1', sage: '#f3eff4', classic: '#f6f7f6', night: '#24262b' };
 function apply(theme: Theme, save = false) {
   document.documentElement.dataset.siteTheme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colors[theme]);
