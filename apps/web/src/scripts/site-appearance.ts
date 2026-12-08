@@ -6,7 +6,7 @@ const trigger = picker?.querySelector('summary');
 const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-site-theme]')];
 const mobileNav = document.querySelector<HTMLElement>('.site-nav');
 const currentNavLink = mobileNav?.querySelector<HTMLElement>('[aria-current="page"]');
-const colors: Record<Theme, string> = { paper: '#faf9f5', light: '#f5f6f7', sage: '#f0f3ec', night: '#202326' };
+const colors: Record<Theme, string> = { paper: '#f4f1ea', light: '#eef2f3', sage: '#f3efec', night: '#24282a' };
 function apply(theme: Theme, save = false) {
   document.documentElement.dataset.siteTheme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colors[theme]);
