@@ -42,6 +42,9 @@ load_release() {
   # shellcheck source=/dev/null
   source "$candidate"
   set +a
+  # Historical manifests created while News was removed have no separate
+  # image entry. News runs from the Worker image after the feature is restored.
+  if [[ -z "${CET_NEWS_IMAGE:-}" ]]; then CET_NEWS_IMAGE="$CET_WORKER_IMAGE"; fi
   [[ "$CET_RELEASE_COMMIT" == "$commit" || "$phase" == rollback ]] || { echo 'Release commit mismatch' >&2; exit 1; }
 }
 set_env_value() {

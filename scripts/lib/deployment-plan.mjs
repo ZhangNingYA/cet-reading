@@ -11,6 +11,9 @@ export function parseRelease(text, { local = false } = {}) {
   }
   if (!/^[a-f0-9]{40}$/.test(release.CET_RELEASE_COMMIT ?? '')) throw new Error('Invalid release commit');
   for (const service of services) {
+    // Releases written while News was removed have no News entry. The News
+    // service shares the Worker image, so infer it when reading local history.
+    if (service === 'news' && local && !release[keyFor(service)]) release[keyFor(service)] = release.CET_WORKER_IMAGE ?? '';
     const value = release[keyFor(service)] ?? '';
     if (!/^ghcr\.io\/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$/.test(value) && !(local && /^sha256:[a-f0-9]{64}$/.test(value))) throw new Error(`Invalid ${service} image digest`);
   }

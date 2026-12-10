@@ -13,6 +13,11 @@ const release = makeRelease('ghcr.io/example/project', commit, { api: image('api
 test('release artifacts require the exact registry, service and digest and reject shell input', () => {
   assert.deepEqual(parseRelease(serializeRelease(release)), release);
   assert.equal(release.CET_NEWS_IMAGE, release.CET_WORKER_IMAGE);
+  const legacyWithoutNews = Object.entries(release)
+    .filter(([key]) => key !== 'CET_NEWS_IMAGE')
+    .map(([key, value]) => `${key}=${value}`)
+    .join('\n');
+  assert.equal(parseRelease(legacyWithoutNews, { local: true }).CET_NEWS_IMAGE, release.CET_WORKER_IMAGE);
   for (const invalid of [image('api','a')+';echo bad', 'other/image:latest', image('web','a')]) {
     assert.throws(() => makeRelease('ghcr.io/example/project', commit, { api: invalid, worker: image('worker','b'), web: image('web','c') }));
   }
