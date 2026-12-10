@@ -1,6 +1,6 @@
 import { pool } from './store.js';
 
-export const READING_PROGRESS_BOARDS = ['cet4', 'cet6', 'postgraduate', 'news'] as const;
+export const READING_PROGRESS_BOARDS = ['cet4', 'cet6', 'postgraduate'] as const;
 export type ReadingProgressBoard = typeof READING_PROGRESS_BOARDS[number];
 export type ReadingProgressInput = {
   itemId: string;
@@ -33,7 +33,6 @@ export function parseReadingProgressInput(board: ReadingProgressBoard, value: un
   const body = value as Record<string, unknown>;
   if (typeof body.itemId !== 'string' || !body.itemId.trim() || body.itemId.length > 180 || /[\u0000-\u001f]/.test(body.itemId)) return null;
   if (body.mode !== 'intensive' && body.mode !== 'practice') return null;
-  if (board === 'news' && body.mode !== 'intensive') return null;
 
   const sectionId = optionalText(body.sectionId, 220);
   const sentenceId = optionalText(body.sentenceId, 260);
@@ -55,10 +54,6 @@ export function parseReadingProgressInput(board: ReadingProgressBoard, value: un
 }
 
 async function targetExists(board: ReadingProgressBoard, itemId: string) {
-  if (board === 'news') {
-    const result = await pool.query('SELECT 1 FROM news_articles WHERE id = $1 AND status = \'published\'', [itemId]);
-    return result.rows.length > 0;
-  }
   const result = await pool.query(
     `SELECT 1 FROM papers WHERE id = $1 AND exam_level = $2 AND status = 'published' AND content_state = 'local'`,
     [itemId, examLevels[board]],
@@ -67,7 +62,6 @@ async function targetExists(board: ReadingProgressBoard, itemId: string) {
 }
 
 async function sectionExists(board: ReadingProgressBoard, itemId: string, sectionId: string) {
-  if (board === 'news') return sectionId === `${itemId}-body`;
   const result = await pool.query('SELECT 1 FROM paper_sections WHERE id = $1 AND paper_id = $2', [sectionId, itemId]);
   return result.rows.length > 0;
 }

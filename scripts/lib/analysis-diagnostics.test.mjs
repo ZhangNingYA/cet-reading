@@ -84,7 +84,7 @@ test('admin details contain the full original sentence and strictly scoped reque
   const original = 'The full original sentence. '.repeat(30); const queries = [];
   const db = { query: async (sql, values) => {
     queries.push({ sql, values });
-    if (sql.includes('FROM analysis_jobs j')) return { rows: [{ id: 'job-id', status: 'failed', job_type: 'sentence', attempts: 1, source_text: original, context_json: { title: 'News' }, question_json: null, model: 'test-model', mode: 'ai', prompt_version: 'test', title: 'News', created_at: new Date(), error_message: 'Grammar range [13, 13) must contain a source word and stay inside the 32 source tokens' }] };
+    if (sql.includes('FROM analysis_jobs j')) return { rows: [{ id: 'job-id', status: 'failed', job_type: 'sentence', attempts: 1, source_text: original, context_json: { title: 'Paper' }, question_json: null, model: 'test-model', mode: 'ai', prompt_version: 'test', title: 'Paper', created_at: new Date(), error_message: 'Grammar range [13, 13) must contain a source word and stay inside the 32 source tokens' }] };
     assert.match(sql, /FROM analysis_request_traces/); assert.deepEqual(values, ['job-id']); return { rows: [] };
   } };
   const detail = await getAdminJobDetail('job-id', db); assert.equal(detail.source, original); assert.equal(detail.requests.length, 0); assert.equal(detail.requestsHasMore, false); assert(detail.errorMessage.includes('[13, 13)')); assert.match(queries[0].sql, /j.mode=\$2 AND j.model=\$3 AND j.prompt_version=\$4/);

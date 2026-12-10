@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { contextHash, hasWordTokens, validateAnalysis, validateNewsAnalysis, validateQuestionAnalysis } from './index.js';
+import { contextHash, hasWordTokens, validateAnalysis, validateQuestionAnalysis } from './index.js';
 import { ANALYSIS_BATCH_LOCK_ID } from './analysis-jobs.js';
 import type { RuntimeConfig } from './config.js';
 
@@ -8,7 +8,7 @@ export type PriorityType = 'sentence' | 'text' | 'question';
 export const ADMIN_PRIORITY = 200;
 export type PriorityTarget = {
   id?: string; revision: string; paperId: string; sectionId: string | null; type: PriorityType;
-  sourceType?: 'paper' | 'news';
+  sourceType?: 'paper';
   title: string; sectionTitle: string | null; finishedAt: Date | string | null;
   selectedAt: Date | string; queuePriority?: number;
 };
@@ -32,12 +32,11 @@ const candidateIdentity = (c: PriorityCandidate) => identity(c.type, c.sentenceI
 export async function readPriorityTarget(db: PriorityDatabase, lock = false): Promise<PriorityTarget | null> {
   const result = await db.query<PriorityTarget>(
     `SELECT t.id, t.revision, t.paper_id AS "paperId", t.section_id AS "sectionId", t.job_type AS type,
-            COALESCE(p.title,n.title) AS title, ps.title AS "sectionTitle", t.source_type AS "sourceType",
+            p.title AS title, ps.title AS "sectionTitle", 'paper'::text AS "sourceType",
             t.finished_at AS "finishedAt", t.updated_at AS "selectedAt",
             t.queue_priority AS "queuePriority"
      FROM analysis_priority_target t
-     LEFT JOIN papers p ON t.source_type='paper' AND p.id=t.paper_id
-     LEFT JOIN news_articles n ON t.source_type='news' AND n.id=t.paper_id
+     JOIN papers p ON p.id=t.paper_id
      LEFT JOIN paper_sections ps ON ps.id=t.section_id
      WHERE t.finished_at IS NULL
      ORDER BY t.queue_priority DESC, t.created_at ASC
@@ -49,12 +48,11 @@ export async function readPriorityTarget(db: PriorityDatabase, lock = false): Pr
 export async function readPriorityTargets(db: PriorityDatabase, lock = false): Promise<PriorityTarget[]> {
   const result = await db.query<PriorityTarget>(
     `SELECT t.id, t.revision, t.paper_id AS "paperId", t.section_id AS "sectionId", t.job_type AS type,
-            COALESCE(p.title,n.title) AS title, ps.title AS "sectionTitle", t.source_type AS "sourceType",
+            p.title AS title, ps.title AS "sectionTitle", 'paper'::text AS "sourceType",
             t.finished_at AS "finishedAt", t.updated_at AS "selectedAt",
             t.queue_priority AS "queuePriority"
      FROM analysis_priority_target t
-     LEFT JOIN papers p ON t.source_type='paper' AND p.id=t.paper_id
-     LEFT JOIN news_articles n ON t.source_type='news' AND n.id=t.paper_id
+     JOIN papers p ON p.id=t.paper_id
      LEFT JOIN paper_sections ps ON ps.id=t.section_id
      ORDER BY t.finished_at IS NULL DESC, t.queue_priority DESC, t.created_at ASC
      ${lock ? 'FOR UPDATE OF t' : ''}`,
@@ -63,33 +61,9 @@ export async function readPriorityTargets(db: PriorityDatabase, lock = false): P
 }
 
 export async function loadPriorityCandidates(
-  db: PriorityDatabase, target: { paperId: string; sectionId: string | null; type?: PriorityType; sourceType?: 'paper' | 'news' },
+  db: PriorityDatabase, target: { paperId: string; sectionId: string | null; type?: PriorityType },
 ) {
   const candidates: PriorityCandidate[] = [];
-  if (target.sourceType === 'news') {
-    if (target.type && target.type !== 'sentence') return candidates;
-    const result = await db.query<{
-      id: string; article_id: string; source_text: string; source_hash: string;
-      title: string; previous_sentence: string | null; next_sentence: string | null;
-    }>(
-      `WITH ordered AS (
-         SELECT s.id,s.article_id,s.source_text,s.source_hash,n.title,
-                lag(s.source_text) OVER w AS previous_sentence,lead(s.source_text) OVER w AS next_sentence
-         FROM sentences s JOIN news_articles n ON n.id=s.article_id WHERE n.id=$1 AND n.status='published'
-         WINDOW w AS (PARTITION BY s.article_id ORDER BY s.paragraph_index,s.sentence_index)
-       ) SELECT * FROM ordered`, [target.paperId],
-    );
-    for (const row of result.rows) {
-      if (!hasWordTokens(row.source_text)) continue;
-      const context = { title: row.title, previousSentence: row.previous_sentence, nextSentence: row.next_sentence, contentKind: 'news' as const };
-      candidates.push({
-        type: 'sentence', sectionId: `${row.article_id}-body`, sentenceId: row.id, questionId: null, textKey: null,
-        source: row.source_text, sourceHash: row.source_hash, contextHash: contextHash(context), context,
-        question: null, validate: value => validateNewsAnalysis(row.source_text, value),
-      });
-    }
-    return candidates;
-  }
   if (!target.type || target.type === 'sentence') {
     const result = await db.query<{
       id: string; section_id: string; source_text: string; source_hash: string;

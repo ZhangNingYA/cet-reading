@@ -9,6 +9,4 @@
 coverage
 data
 **/*.pdf
-!data/news/
-!data/news/**
 .npm-build-cache

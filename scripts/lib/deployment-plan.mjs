@@ -1,9 +1,9 @@
-const services = ['api', 'worker', 'news', 'web'];
+const services = ['api', 'worker', 'web'];
 const keyFor = name => `CET_${name.toUpperCase()}_IMAGE`;
 export function parseRelease(text, { local = false } = {}) {
   const release = {};
   for (const line of text.trim().split('\n')) {
-    const match = /^(CET_(?:API|WORKER|NEWS|WEB)_IMAGE|CET_RELEASE_COMMIT)=(\S+)$/.exec(line);
+    const match = /^(CET_(?:API|WORKER|WEB)_IMAGE|CET_RELEASE_COMMIT)=(\S+)$/.exec(line);
     if (!match || Object.hasOwn(release, match[1])) throw new Error('Invalid release manifest');
     release[match[1]] = match[2];
   }
@@ -26,18 +26,17 @@ export function makeRelease(prefix, commit, imageFiles) {
     if (!image?.startsWith(`${prefix}/${name}@sha256:`)) throw new Error(`Release artifact does not match ${name}`);
     release[keyFor(name)] = image;
   }
-  release.CET_NEWS_IMAGE = release.CET_WORKER_IMAGE;
   return parseRelease(serializeRelease(release));
 }
 export function planDeployment(previous, next, changedPaths) {
   const migrate = !previous || changedPaths.some(path => /^(?:db\/(?:migrations|init)\/|data\/papers\/|scripts\/(?:generate-paper-seed\.mjs|lib\/paper-sources\.mjs)$)/.test(path));
   const changed = services.filter(name => previous?.[keyFor(name)] !== next[keyFor(name)]);
   const stop = new Set();
-  if (migrate) ['api', 'worker', 'news'].forEach(name => stop.add(name));
+  if (migrate) ['api', 'worker'].forEach(name => stop.add(name));
   // Container environment/dependency changes must apply even when image digests match.
   if (changedPaths.some(path => /^docker-compose(?:\.[a-z-]+)?\.yml$/.test(path) || path === 'scripts/database-config.mjs' || path === 'scripts/lib/database-config.mjs')) {
-    ['api', 'worker', 'news'].forEach(name => stop.add(name));
+    ['api', 'worker'].forEach(name => stop.add(name));
   }
-  if (changed.includes('worker') || changed.includes('news')) ['worker', 'news'].forEach(name => stop.add(name));
+  if (changed.includes('worker')) stop.add('worker');
   return { migrate, resetJobs: stop.has('worker'), stop: [...stop], start: [...new Set([...changed, ...stop])] };
 }

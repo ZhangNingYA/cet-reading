@@ -1,7 +1,5 @@
-import type { LearningBlock } from '@cet-reading/contracts/learning';
-import { renderLearningBlock } from './learning-blocks';
 import { hasWordTokens, tokenize } from '@cet-reading/contracts/tokens';
-import type { NewsSentenceAnalysis, QuestionAnalysis, SentenceAnalysis } from '@cet-reading/contracts';
+import type { QuestionAnalysis, SentenceAnalysis } from '@cet-reading/contracts';
 import { createSectionNavigation } from './section-navigation';
 import { analysisErrorMessage } from '@cet-reading/contracts/analysis-jobs';
 import type { SectionReference } from '@cet-reading/contracts/exam';
@@ -24,7 +22,6 @@ type StudySection = {
   kind: string;
   instructions?: string;
   paragraphs: string[];
-  blocks?: LearningBlock[];
   questions: { id: string; prompt: string; options: { key: string; text: string }[] }[];
   reference?: SectionReference;
   images?: { src: string; alt: string }[];
@@ -39,7 +36,7 @@ type StudyPaper = {
 };
 type Selection = { sentence: StudySentence; element: HTMLElement; wordIndex: number | null };
 type AnalysisTab = 'translation' | 'structure' | 'pattern' | 'vocabulary';
-type AnalysisResult = SentenceAnalysis | NewsSentenceAnalysis;
+type AnalysisResult = SentenceAnalysis;
 type AnalysisRequest = { promise: Promise<AnalysisResult>; regenerating: boolean; controller: AbortController };
 const isFullAnalysis = (value: AnalysisResult): value is SentenceAnalysis => 'grammar' in value;
 type QuestionTextReference = { questionId: string; textKey: string };
@@ -72,8 +69,6 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
   hideNavigation?: boolean;
   initialSectionId?: string;
   initialSentenceId?: string;
-  initialBlockId?: string;
-  onBlockChange?: (blockId: string) => void;
   onPositionChange?: (sectionId: string, sentenceId?: string) => void;
 } = {}) {
   const controller = new AbortController();
@@ -98,10 +93,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
   let lastShortcutTime = 0;
   let disposeChat: (() => void) | undefined;
   let splitParagraph: { original: HTMLParagraphElement; continuation: HTMLParagraphElement | null } | null = null;
-  const newsMode = paper.content_kind === 'news';
-  const analysisTabs: [AnalysisTab, string][] = newsMode
-    ? [['translation', '翻译'], ['vocabulary', '词组/词汇']]
-    : [['translation', '翻译'], ['structure', '结构'], ['pattern', '句型'], ['vocabulary', '词汇']];
+  const analysisTabs: [AnalysisTab, string][] = [['translation', '翻译'], ['structure', '结构'], ['pattern', '句型'], ['vocabulary', '词汇']];
   const { navigation, selectSection } = createSectionNavigation(paper.sections, showSection, '精读章节', paper.exam_level);
   const layout = element('div', 'intensive-layout');
   const documentColumn = element('div', 'reading-document');
@@ -358,7 +350,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
         if (controller.signal.aborted || !Array.isArray(response.analyses)) return;
         for (const entry of response.analyses) {
           const sentence = paper.sentences.find(item => item.id === entry.sentenceId && item.sectionId === section.id && item.source === entry.source);
-          if (!sentence || !entry.result?.tokens || (!newsMode && !isFullAnalysis(entry.result)) || (newsMode && !entry.result?.vocabulary)) continue;
+          if (!sentence || !entry.result?.tokens || !isFullAnalysis(entry.result)) continue;
           const key = cacheKey(sentence);
           // A delayed prefetch must not replace a newly generated result.
           if (!completed.has(key) && !requests.has(key)) completed.set(key, entry.result);
@@ -436,7 +428,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
         response = job.result ? { status: 'ready', result: job.result } : await jsonRequest(path, 'POST', signal);
       }
     }
-    if (!response.result?.tokens || (!newsMode && !isFullAnalysis(response.result)) || (newsMode && !response.result?.vocabulary)) throw new AnalysisFailure(analysisErrorMessage('invalid_result'));
+    if (!response.result?.tokens || !isFullAnalysis(response.result)) throw new AnalysisFailure(analysisErrorMessage('invalid_result'));
     completed.set(cacheKey(sentence), response.result);
     return response.result;
   }
@@ -794,7 +786,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
         }
         body.append(list);
       }
-    } else if (!newsMode && isFullAnalysis(analysis)) {
+    } else if (isFullAnalysis(analysis)) {
       body.append(element('p', 'grammar-summary', [analysis.grammar.sentenceType, analysis.grammar.tense, analysis.grammar.voice].filter(Boolean).join(' · ')));
       const structure = element('div', 'grammar-structure');
       for (const range of [...(analysis.grammar.components ?? []), ...(analysis.grammar.clauses ?? [])]) {
@@ -848,7 +840,6 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       block.append(instructions);
     }
     if (section.kind === 'writing' && paper.content_kind !== 'imported') block.append(element('p', 'passage-paragraph', section.questions[0]?.prompt ?? ''));
-    if (!section.blocks?.length) {
     if (!sentences.length) {
       for (const text of section.paragraphs) block.append(element('p', 'passage-paragraph', text));
     }
@@ -878,28 +869,14 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       paragraph.append(renderSentence(sentence, underlined.map(range => ({ start: range.start - paragraphOffset, end: range.end - paragraphOffset }))));
       paragraphOffset += sentence.source.length + 1;
     }
-    } else {
-      for (const item of section.blocks) block.append(renderLearningBlock(item, apiBase, paper.source_url || '', index => {
-        const p = element('p', 'passage-paragraph'); p.lang = 'en';
-        const entries = sentences.filter(sentence => sentence.paragraphIndex === index);
-        if (!entries.length) p.textContent = section.paragraphs[index] || '';
-        for (const [i, sentence] of entries.entries()) { if (i) p.append(document.createTextNode(' ')); p.append(renderSentence(sentence, [])); }
-        return p;
-      }));
-    }
     appendSectionImages(block, section);
     renderStudyQuestions(section, block);
     if (['reading', 'matching', 'cloze', 'translation'].includes(section.kind) && section.paragraphs.some(text => text.trim())) {
-      const chat = createArticleChat(apiBase, paper.content_kind === 'news'
-        ? { kind: 'news', id: paper.id }
-        : { kind: 'paper', id: paper.id, sectionId: section.id }, section.title);
+      const chat = createArticleChat(apiBase, { kind: 'paper', id: paper.id, sectionId: section.id }, section.title);
       block.append(chat.element);
       disposeChat = chat.dispose;
     }
     documentColumn.replaceChildren(block);
-    if (isInitialSection && options.initialBlockId && !options.initialSentenceId) requestAnimationFrame(() => {
-      if (!controller.signal.aborted) documentColumn.querySelector(`[data-learning-block="${CSS.escape(options.initialBlockId!)}"]`)?.scrollIntoView({ block: 'start', behavior: 'instant' });
-    });
     if (sentences.length) {
       void prefetchCachedAnalyses(section);
       if (isInitialSection && options.initialSectionId === section.id && options.initialSentenceId) {
@@ -927,7 +904,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       scrollFrame = 0;
       let total = 0;
       let visible = 0;
-      for (const paragraph of documentColumn.querySelectorAll<HTMLElement>('.passage-paragraph, .passage-section > .section-image, .learning-code, .learning-image, .learning-table-wrap')) {
+      for (const paragraph of documentColumn.querySelectorAll<HTMLElement>('.passage-paragraph, .passage-section > .section-image')) {
         const bounds = paragraph.getBoundingClientRect();
         total += bounds.height;
         visible += Math.min(bounds.height, Math.max(0, window.innerHeight - bounds.top));
@@ -939,10 +916,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     if (panelOpen || restoringPosition) return;
     clearTimeout(positionTimer);
     positionTimer = setTimeout(() => {
-      const visibleBlock = [...documentColumn.querySelectorAll<HTMLElement>('[data-learning-block]')].find(node => { const r=node.getBoundingClientRect(); return r.bottom>100 && r.top<window.innerHeight; });
-      if (visibleBlock?.dataset.learningBlock) options.onBlockChange?.(visibleBlock.dataset.learningBlock);
-      const sentenceScope = visibleBlock || documentColumn;
-      const source = [...sentenceScope.querySelectorAll<HTMLElement>('.source-sentence')].find(node => {
+      const source = [...documentColumn.querySelectorAll<HTMLElement>('.source-sentence')].find(node => {
         const bounds = node.getBoundingClientRect();
         return bounds.bottom > 100 && bounds.top < window.innerHeight;
       });

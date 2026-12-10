@@ -11,11 +11,11 @@ export type AnalysisJob = {
   source_text: string;
   source_hash: string;
   context_hash: string;
-  context_json: { title: string; previousSentence: string | null; nextSentence: string | null; contentKind?: 'paper' | 'news' };
+  context_json: { title: string; previousSentence: string | null; nextSentence: string | null };
   question_json: {
     question_type: 'reading' | 'matching'; title: string; instructions: string; paragraphs: string[];
     prompt: string; options: Array<{ key: string; text: string }>; answer: string; explanation: string;
-  } | { source_text: string; context_json: { title: string; previousSentence: string | null; nextSentence: string | null; contentKind?: 'paper' | 'news' } } | null;
+  } | { source_text: string; context_json: { title: string; previousSentence: string | null; nextSentence: string | null } } | null;
   model: string;
   reasoning_effort: string | null;
   created_at: Date;
@@ -55,13 +55,12 @@ export async function claimAnalysisJob(pool: Pool, config: ClaimConfig): Promise
          LEFT JOIN questions q ON q.id = j.question_id
          LEFT JOIN paper_sections ps ON ps.id = q.section_id
          LEFT JOIN analysis_paper_priorities pp ON pp.paper_id = COALESCE(s.paper_id, ps.paper_id)
-         LEFT JOIN analysis_news_priorities np ON np.article_id = s.article_id
          WHERE mode = $1 AND model = ANY($2::text[]) AND prompt_version = $3
            AND ((status = 'pending' AND next_attempt_at <= NOW())
              OR (status = 'running' AND (lease_expires_at IS NULL OR lease_expires_at < NOW())))
            AND attempts < $5
-         ORDER BY j.priority DESC, COALESCE(pp.priority, np.priority, 0) DESC,
-                  COALESCE(pp.sort_order, np.sort_order, 2147483647), (j.attempts = 0) DESC,
+         ORDER BY j.priority DESC, COALESCE(pp.priority, 0) DESC,
+                  COALESCE(pp.sort_order, 2147483647), (j.attempts = 0) DESC,
                   (j.job_type='question') DESC, j.created_at DESC, j.id DESC
          FOR UPDATE OF j SKIP LOCKED
          LIMIT 1

@@ -149,19 +149,6 @@ test('priority admission fills capacity from later selected targets in FIFO orde
   ]);
 });
 
-test('news article targets load body sentences with the same context hash as reader analysis', async () => {
-  const article = {
-    id: 'news-1-s1', article_id: 'news-1', source_text: source, source_hash: 'news-source-hash',
-    title: 'News title', previous_sentence: null, next_sentence: 'Next news sentence.',
-  };
-  const db = { async query(sql) { return { rows: sql.includes('JOIN news_articles') ? [article] : [] }; } };
-  const candidates = await loadPriorityCandidates(db, { paperId: 'news-1', sectionId: null, type: 'sentence', sourceType: 'news' });
-  assert.equal(candidates.length, 1);
-  assert.equal(candidates[0].sentenceId, article.id);
-  assert.equal(candidates[0].sectionId, 'news-1-body');
-  assert.equal(candidates[0].contextHash, contextHash({ title: article.title, previousSentence: null, nextSentence: article.next_sentence }));
-});
-
 test('a protected full queue waits without admitting extra work', async () => {
   const { db, calls } = mockDatabase({ active: 6, evicted: 2 });
   assert.deepEqual(await fillPriorityQueue(db,config,runtime), { active: true, queued: 0 });

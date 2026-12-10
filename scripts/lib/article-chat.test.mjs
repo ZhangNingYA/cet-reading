@@ -8,7 +8,7 @@ const { buildArticleChatMessages, readArticleChatCompletion, registerArticleChat
   await tsImport('../../apps/api/src/article-chat.ts', import.meta.url);
 const config = { mode: 'ai', apiUrl: 'https://model.test/v1/', apiKey: 'test-secret', model: 'test-model', requestTimeoutMs: 1000 };
 const context = { title: 'A current article', author: 'Writer', paragraphs: ['The first detail is important.', 'The final paragraph gives the conclusion.'], questions: [{ prompt: 'Why is this detail used?', options: [{ key: 'A', text: 'Evidence' }] }] };
-const body = { target: { kind: 'news', id: 'article-1' }, question: '最后一段有什么作用？', history: [] };
+const body = { target: { kind: 'paper', id: 'paper-1', sectionId: 'section-1' }, question: '最后一段有什么作用？', history: [] };
 const jsonAnswer = text => new Response(JSON.stringify({ choices: [{ message: { content: text }, finish_reason: 'stop' }] }), { headers: { 'content-type': 'application/json' } });
 const events = response => response.body.trim().split('\n').map(line => JSON.parse(line));
 async function server(t, options = {}) {
@@ -23,7 +23,6 @@ test('article chat validates targets, complete history pairs and bounded questio
   assert.equal(ArticleChatRequestSchema.safeParse(paper).success, true);
   for (const invalid of [
     { ...body, target: { kind: 'paper', id: 'paper-1' } },
-    { ...body, target: { kind: 'news', id: 'article-1', sectionId: 'other' } },
     { ...body, paragraphs: ['forged article'] },
     { ...body, question: ' ' },
     { ...body, question: 'q'.repeat(CHAT_QUESTION_LIMIT + 1) },
@@ -42,7 +41,6 @@ test('article questions contain the complete server article, paragraph reference
   assert.match(messages[1].content, /final paragraph gives the conclusion/);
   assert.match(messages[1].content, /"paragraph":"P2"/);
   assert.match(messages[1].content, /Why is this detail used/);
-  assert.match(messages[1].content, /Writer/);
   assert.deepEqual(messages.slice(2), [...input.history, { role: 'user', content: input.question }]);
   assert.throws(() => buildArticleChatMessages({ title: 'Too long', paragraphs: ['x'.repeat(CHAT_CONTEXT_LIMIT)] }, body), error => error.code === 'article_too_long');
 });
@@ -86,8 +84,8 @@ test('invalid, missing, oversized and unconfigured article requests never call t
   const app = await server(t, { maxConcurrent: 1, loadContext: async target => target.id === 'missing' ? null : target.id === 'huge' ? { title: 'Huge', paragraphs: ['x'.repeat(CHAT_CONTEXT_LIMIT)] } : context });
   let calls = 0; t.mock.method(globalThis, 'fetch', async () => { calls++; return jsonAnswer('正常回答'); });
   assert.equal((await app.inject({ method: 'POST', url: '/api/article-chat', payload: { ...body, paragraphs: ['forged'] } })).statusCode, 400);
-  assert.equal((await app.inject({ method: 'POST', url: '/api/article-chat', payload: { ...body, target: { kind: 'news', id: 'missing' } } })).statusCode, 404);
-  assert.equal((await app.inject({ method: 'POST', url: '/api/article-chat', payload: { ...body, target: { kind: 'news', id: 'huge' } } })).statusCode, 413);
+  assert.equal((await app.inject({ method: 'POST', url: '/api/article-chat', payload: { ...body, target: { kind: 'paper', id: 'missing', sectionId: 'section-1' } } })).statusCode, 404);
+  assert.equal((await app.inject({ method: 'POST', url: '/api/article-chat', payload: { ...body, target: { kind: 'paper', id: 'huge', sectionId: 'section-1' } } })).statusCode, 413);
   assert.equal(calls, 0);
   assert.equal((await app.inject({ method: 'POST', url: '/api/article-chat', payload: body })).statusCode, 200);
   const disabled = await server(t, { config: { ...config, mode: 'demo' } });
@@ -156,12 +154,10 @@ test('article context queries bind paper and section together, exclude unavailab
   const { loadArticleChatContext } = await tsImport('../../apps/api/src/article-chat-store.ts', import.meta.url);
   const calls = [];
   const db = { query: async (sql, params) => { calls.push({ sql, params }); return { rows: [context] }; } };
-  assert.deepEqual(await loadArticleChatContext({ kind: 'news', id: 'news-1' }, db), context);
-  assert.deepEqual(calls[0].params, ['news-1']); assert.match(calls[0].sql, /status='published'/);
   await loadArticleChatContext({ kind: 'paper', id: 'paper-1', sectionId: 'section-2' }, db);
-  assert.deepEqual(calls[1].params, ['paper-1', 'section-2']);
-  assert.match(calls[1].sql, /p\.id=\$1 AND ps\.id=\$2/);
-  assert.match(calls[1].sql, /content_state='local'/);
-  assert.match(calls[1].sql, /NOT EXISTS.*shared_paper_sections/s);
+  assert.deepEqual(calls[0].params, ['paper-1', 'section-2']);
+  assert.match(calls[0].sql, /p\.id=\$1 AND ps\.id=\$2/);
+  assert.match(calls[0].sql, /content_state='local'/);
+  assert.match(calls[0].sql, /NOT EXISTS.*shared_paper_sections/s);
   assert(calls.every(call => !/INSERT|UPDATE|DELETE/i.test(call.sql)));
 });

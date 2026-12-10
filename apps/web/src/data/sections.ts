@@ -11,4 +11,4 @@ export const readingSections: readonly ReadingSection[] = [
   { slug: 'postgraduate', label: '考研', examLevels: ['NEEP'] },
 ];
 
-export const homeSections = [...readingSections, { slug: 'news', label: 'Agent 学习', examLevels: ['技术阅读'] }];
+export const homeSections = [...readingSections];

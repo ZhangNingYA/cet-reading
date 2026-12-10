@@ -23,5 +23,5 @@ test('the production Web smoke test waits through a reset connection during cont
   await promisify(execFile)('bash',[resolve('scripts/smoke-image.sh')],{
     env:{...process.env,PATH:`${directory}:${process.env.PATH}`,IMAGE:'test-image',IMAGE_KIND:'web'},timeout:15000,
   });
-  assert.equal(requests,6,'Retry the reset homepage request, then verify all four library pages');
+  assert.equal(requests,5,'Retry the reset homepage request, then verify all three library pages');
 });

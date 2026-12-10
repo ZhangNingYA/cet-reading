@@ -20,9 +20,8 @@ function database(sizes = [0, 0, 0]) {
   };
   const sentence = index => ({
     id: `s${id(index)}`, owner_id: 'paper-1', source_text: 'A sentence.', source_hash: 'hash',
-    paper_id: 'paper-1', article_id: null, section_id: 'section-1', title: 'Paper',
+  paper_id: 'paper-1', section_id: 'section-1', title: 'Paper',
     previous_sentence: null, next_sentence: null, paragraph_index: 0, sentence_index: index,
-    news_batch_at: null, news_published_at: null,
   });
   const text = index => ({ question_id: `q${id(index)}`, text_key: 'prompt', source_text: 'A question?', title: 'Paper' });
   const question = index => ({
@@ -45,7 +44,7 @@ function database(sizes = [0, 0, 0]) {
       if (stream !== -1) {
         state.scans[stream]++;
         if (state.fail) throw new Error('scan unavailable');
-        const after = stream === 0 ? (params.length > 1 ? params[5] : -1) : (params[0] ? Number(params[0].slice(1)) : -1);
+        const after = stream === 0 ? (params.length > 1 ? params[2] : -1) : (params[0] ? Number(params[0].slice(1)) : -1);
         state.cursors[stream].push(after);
         const end = Math.min(state.sizes[stream], after + 1 + params.at(-1));
         return { rows: Array.from({ length: Math.max(0, end - after - 1) }, (_, i) => [sentence, text, question][stream](after + 1 + i)) };

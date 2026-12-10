@@ -62,7 +62,7 @@ export function createAdminRequestDetail(request: (path: string) => Promise<Admi
     title.textContent = data.title || '精读任务';
     state.className = `admin-state is-${data.status}`;
     state.textContent = labels[data.status] ?? data.status;
-    const url = data.articleId ? `/news/?article=${encodeURIComponent(data.articleId)}` : data.paperId
+    const url = data.paperId
       ? `/${data.examLevel === 'CET4' ? 'cet4' : data.examLevel === 'CET6' ? 'cet6' : 'postgraduate'}/?paper=${encodeURIComponent(data.paperId)}&mode=intensive` : '';
     sourceLink.hidden = !url; sourceLink.href = url || '#';
     const original = data.question?.prompt || data.source;

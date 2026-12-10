@@ -31,7 +31,7 @@ export type AdminJobDetail = {
   model: string; promptVersion: string; mode: string;
   source: string; context: { title?: string; previousSentence?: string | null; nextSentence?: string | null };
   question: { prompt?: string; options?: Array<{ key: string; text: string }>; paragraphs?: string[]; instructions?: string } | null;
-  title: string; paperId: string | null; articleId: string | null; examLevel: string | null;
+  title: string; paperId: string | null; examLevel: string | null;
   errorMessage: string | null;
   createdAt: string | null; startedAt: string | null; finishedAt: string | null; updatedAt: string | null;
   requests: StoredAnalysisRequest[]; requestsHasMore: boolean;

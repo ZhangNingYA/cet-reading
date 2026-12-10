@@ -1,15 +1,15 @@
 import { createAdminRequestDetail } from './admin-request-detail';
 type JobType = 'sentence' | 'text' | 'question';
 type JobStatus = 'active' | 'failed' | 'succeeded';
-type Board = 'CET4' | 'CET6' | 'POSTGRAD' | 'NEWS';
+type Board = 'CET4' | 'CET6' | 'POSTGRAD';
 type CatalogFilter = 'all' | 'unfinished' | 'completed' | 'queued';
 type Settings = { workerConcurrency: number; queueCapacity: number; backfillPaused: boolean };
 type Progress = { total: number; cached: number; pending: number; running: number; failed: number };
-type Priority = { id?: string; revision: string; paperId: string; sectionId: string | null; type: JobType; sourceType?: 'paper' | 'news'; title: string; sectionTitle: string | null; finishedAt: string | null; progress: Progress };
+type Priority = { id?: string; revision: string; paperId: string; sectionId: string | null; type: JobType; sourceType?: 'paper'; title: string; sectionTitle: string | null; finishedAt: string | null; progress: Progress };
 type PaperSection = { id: string; title: string; progress: Record<JobType, Progress> };
 type Job = {
   id: string; type: JobType; textKey: string | null; status: string;
-  paperId: string | null; articleId: string | null; examLevel: string | null;
+  paperId: string | null; examLevel: string | null;
   title: string; sectionTitle: string | null; source: string; errorCode: string | null;
   attempts: number;
   createdAt: string | null; startedAt: string | null; finishedAt: string | null;
@@ -21,7 +21,7 @@ type Overview = {
   priority: Priority[];
 };
 type Paper = {
-  id: string; source_type: 'paper' | 'news'; title: string; exam_level: string; year: number; month: number; set_no: number; batch_at?: string; published_at?: string;
+  id: string; source_type: 'paper'; title: string; exam_level: string; year: number; month: number; set_no: number;
   total: number; cached: number; sentence_total?: number; sentence_cached?: number;
   analysis_text_total?: number; analysis_text_cached?: number;
   analysis_solving_total?: number; analysis_solving_cached?: number;
@@ -37,7 +37,7 @@ const search = el<HTMLInputElement>('admin-paper-search');
 let selectedBoard: Board = 'CET4';
 let catalogFilter: CatalogFilter = 'all';
 const boardViews = new Map<Board, { query: string; page: number; filter: CatalogFilter }>();
-const boardNames: Record<Board, string> = { CET4: '四级', CET6: '六级', POSTGRAD: '考研', NEWS: 'News' };
+const boardNames: Record<Board, string> = { CET4: '四级', CET6: '六级', POSTGRAD: '考研' };
 const tabs = [el<HTMLButtonElement>('admin-requests-tab'), el<HTMLButtonElement>('admin-progress-tab')];
 const typeLabels: Record<JobType, string> = { sentence: '文章精读', text: '题面精读', question: '做题精读' };
 const stateLabels: Record<string, string> = { pending: '排队中', running: '生成中', succeeded: '已完成', failed: '失败' };
@@ -84,8 +84,7 @@ function announce(message: string, error = false) {
   status.textContent = message;
   status.classList.toggle('admin-error', error);
 }
-function contentUrl(id: string | null, examLevel: string | null, articleId: string | null = null) {
-  if (articleId) return `/news/?article=${encodeURIComponent(articleId)}`;
+function contentUrl(id: string | null, examLevel: string | null) {
   if (!id) return '';
   const section = examLevel === 'CET4' ? 'cet4' : examLevel === 'CET6' ? 'cet6' : 'postgraduate';
   return `/${section}/?paper=${encodeURIComponent(id)}&mode=intensive`;
@@ -157,7 +156,7 @@ function renderOverview(data: Overview) {
   jobHasMore = Boolean(data.jobsPage?.hasMore);
   el('admin-requests-panel').setAttribute('aria-busy', 'false');
   const listMarkup = data.jobs.length ? data.jobs.map(job => {
-    const url = contentUrl(job.paperId, job.examLevel, job.articleId);
+    const url = contentUrl(job.paperId, job.examLevel);
     const title = url ? `<a href="${esc(url)}">${esc(job.title || '精读任务')} <span aria-hidden="true">↗</span></a>` : esc(job.title || '精读任务');
     const detail = job.type === 'text' ? (job.textKey === 'prompt' ? '题干' : `选项 ${job.textKey?.replace('option:', '') || ''}`) : '';
     const error = job.status === 'failed' && job.errorCode ? errorLabels[job.errorCode] || '生成失败' : '';
@@ -242,18 +241,18 @@ function renderPriority(values: Priority[]) {
   priority = values;
   const container = el('admin-priority');
   container.hidden = !values.length;
-  el('admin-priority-list').innerHTML = values.map((value, index) => `<div class="admin-priority-item"><div><strong>${index + 1}. ${esc(value.title)} · ${esc(value.sectionTitle || (value.sourceType === 'news' ? '整篇文章' : '整套试卷'))} · ${typeLabels[value.type]}</strong><p>已完成 ${value.progress.cached} / ${value.progress.total}${settings?.backfillPaused ? ' · 等待恢复自动生成' : ` · ${value.progress.pending + value.progress.running} 条已排队${value.progress.failed ? ` · ${value.progress.failed} 条失败` : ''}`}</p></div><button class="text-link admin-remove-priority" type="button" data-priority-revision="${esc(value.revision)}"${prioritySaving ? ' disabled' : ''}>取消</button></div>`).join('');
+  el('admin-priority-list').innerHTML = values.map((value, index) => `<div class="admin-priority-item"><div><strong>${index + 1}. ${esc(value.title)} · ${esc(value.sectionTitle || '整套试卷')} · ${typeLabels[value.type]}</strong><p>已完成 ${value.progress.cached} / ${value.progress.total}${settings?.backfillPaused ? ' · 等待恢复自动生成' : ` · ${value.progress.pending + value.progress.running} 条已排队${value.progress.failed ? ` · ${value.progress.failed} 条失败` : ''}`}</p></div><button class="text-link admin-remove-priority" type="button" data-priority-revision="${esc(value.revision)}"${prioritySaving ? ' disabled' : ''}>取消</button></div>`).join('');
   el<HTMLButtonElement>('admin-clear-priority').disabled = prioritySaving;
   if (changed && papersLoaded && currentPanel === 'progress') renderPapers();
 }
-function progressCell(label: string, total = 0, cached = 0, action?: { paperId: string; sectionId?: string; type: JobType; sourceType?: 'paper' | 'news' }) {
+function progressCell(label: string, total = 0, cached = 0, action?: { paperId: string; sectionId?: string; type: JobType }) {
   if (!total) return `<div class="admin-progress-cell is-empty"><span class="admin-progress-label">${label}</span><span>—</span></div>`;
   const value = Math.min(cached, total);
   const percent = Math.round(value / total * 100);
   const clickable = action && value < total;
   const selected = action && priority.some(item => !item.finishedAt && item.paperId === action.paperId &&
-    item.sourceType === (action.sourceType || 'paper') && item.sectionId === (action.sectionId || null) && item.type === action.type);
-  const attrs = clickable ? `type="button" data-priority-paper="${esc(action.paperId)}" data-priority-source="${esc(action.sourceType || 'paper')}" data-priority-section="${esc(action.sectionId || '')}" data-priority-type="${action.type}" title="优先生成${label}"${prioritySaving || selected ? ' disabled' : ''}` : '';
+    item.sectionId === (action.sectionId || null) && item.type === action.type);
+  const attrs = clickable ? `type="button" data-priority-paper="${esc(action.paperId)}" data-priority-section="${esc(action.sectionId || '')}" data-priority-type="${action.type}" title="优先生成${label}"${prioritySaving || selected ? ' disabled' : ''}` : '';
   return `<${clickable ? 'button' : 'div'} class="admin-progress-cell${value === total ? ' is-complete' : ''}${selected ? ' is-priority' : ''}" ${attrs} aria-label="${selected ? '已加入队列，' : clickable ? '点击加入队列，' : ''}${label}，已完成 ${value}/${total}，${percent}%"><span class="admin-progress-label">${label}</span><span class="admin-progress-ratio">${value}<span> / ${total}</span>${selected ? '<small class="admin-queued-label">已排队</small>' : ''}</span><span class="admin-progress-track" aria-hidden="true"><i style="width:${percent}%"></i></span></${clickable ? 'button' : 'div'}>`;
 }
 function sectionRows(paperId: string) {
@@ -261,15 +260,14 @@ function sectionRows(paperId: string) {
   return `<div class="admin-paper-sections">${sections ? sections.map(section => `<div class="admin-part-row"><span class="admin-part-name">${esc(section.title)}</span>${(['sentence','text','question'] as JobType[]).map(type => progressCell(typeLabels[type], section.progress[type].total, section.progress[type].cached, { paperId, sectionId: section.id, type })).join('')}</div>`).join('') || '<p class="admin-empty">没有可生成的部分</p>' : '<p class="admin-empty">正在读取各部分进度…</p>'}</div>`;
 }
 function renderPapers() {
-  el('admin-catalog-kind').textContent = selectedBoard === 'NEWS' ? '文章目录' : '试卷目录';
+  el('admin-catalog-kind').textContent = '试卷目录';
   const query = search.value.trim().toLowerCase();
-  const inBoard = (paper: Paper) => selectedBoard === 'NEWS' ? paper.source_type === 'news'
-    : paper.source_type === 'paper' && (selectedBoard === 'POSTGRAD' ? !['CET4', 'CET6'].includes(paper.exam_level) : paper.exam_level === selectedBoard);
+  const inBoard = (paper: Paper) => selectedBoard === 'POSTGRAD' ? !['CET4', 'CET6'].includes(paper.exam_level) : paper.exam_level === selectedBoard;
   const boardPapers = papers.filter(inBoard);
   const matching = boardPapers.filter(paper => !query || `${paper.id} ${paper.title} ${paper.year}`.toLowerCase().includes(query));
-  const queuedIds = new Set(priority.filter(item => !item.finishedAt).map(item => `${item.sourceType || 'paper'}:${item.paperId}`));
+  const queuedIds = new Set(priority.filter(item => !item.finishedAt).map(item => item.paperId));
   const matchesFilter = (paper: Paper, filter: CatalogFilter) => filter === 'all' || (filter === 'queued'
-    ? queuedIds.has(`${paper.source_type}:${paper.id}`)
+    ? queuedIds.has(paper.id)
     : filter === 'unfinished' ? paper.cached < paper.total : paper.cached >= paper.total);
   root.querySelectorAll<HTMLButtonElement>('[data-catalog-filter]').forEach(button => {
     const filter = button.dataset.catalogFilter as CatalogFilter;
@@ -278,24 +276,22 @@ function renderPapers() {
   });
   const filtering = Boolean(query) || catalogFilter !== 'all';
   el('admin-catalog-reset').hidden = !filtering;
-  const visible = matching.filter(paper => matchesFilter(paper, catalogFilter)).sort((a, b) => selectedBoard === 'NEWS'
-    ? Date.parse(b.batch_at || b.published_at || '1970-01-01') - Date.parse(a.batch_at || a.published_at || '1970-01-01') || a.id.localeCompare(b.id)
-    : b.year - a.year || b.month - a.month || a.set_no - b.set_no || a.id.localeCompare(b.id));
+  const visible = matching.filter(paper => matchesFilter(paper, catalogFilter)).sort((a, b) => b.year - a.year || b.month - a.month || a.set_no - b.set_no || a.id.localeCompare(b.id));
   const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   paperPage = Math.min(paperPage, pages - 1);
-  el('admin-paper-count').textContent = `${visible.length}${filtering ? ` / ${boardPapers.length}` : ''} ${selectedBoard === 'NEWS' ? '篇文章' : '套试卷'}`;
+  el('admin-paper-count').textContent = `${visible.length}${filtering ? ` / ${boardPapers.length}` : ''} 套试卷`;
   let year: number | null = null;
   el('admin-paper-list').innerHTML = visible.length ? visible.slice(paperPage * PAGE_SIZE, (paperPage + 1) * PAGE_SIZE).map(paper => {
-    const heading = year !== paper.year ? `<h3 class="admin-catalog-year">${paper.year} <span>${selectedBoard === 'NEWS' ? '文章' : '年真题'}</span></h3>` : '';
+    const heading = year !== paper.year ? `<h3 class="admin-catalog-year">${paper.year} <span>年真题</span></h3>` : '';
     year = paper.year;
-    const url = paper.source_type === 'news' ? contentUrl(null, null, paper.id) : contentUrl(paper.id, paper.exam_level);
-    const action = (type: JobType) => ({ paperId: paper.id, type, sourceType: paper.source_type });
+    const url = contentUrl(paper.id, paper.exam_level);
+    const action = (type: JobType) => ({ paperId: paper.id, type });
     const remainingType: JobType | null = (paper.sentence_cached ?? paper.cached) < (paper.sentence_total ?? paper.total) ? 'sentence'
       : (paper.analysis_text_cached ?? 0) < (paper.analysis_text_total ?? 0) ? 'text'
       : (paper.analysis_solving_cached ?? 0) < (paper.analysis_solving_total ?? 0) ? 'question' : null;
     const queued = priority.some(item => !item.finishedAt && item.paperId === paper.id && item.sectionId === null && item.type === remainingType);
-    const title = remainingType ? `<button class="admin-paper-queue" type="button" data-priority-paper="${esc(paper.id)}" data-priority-source="${paper.source_type}" data-priority-type="${remainingType}" title="${queued ? '已加入' : '点击加入'}${typeLabels[remainingType]}队列"${prioritySaving || queued ? ' disabled' : ''}><strong>${esc(paper.title)}</strong><span>${queued ? '已排队' : '+ 加入队列'}</span></button>` : `<a href="${esc(url)}"><strong>${esc(paper.title)}</strong></a>`;
-    return `${heading}<article class="admin-paper-row${remainingType ? '' : ' is-complete'}"><div class="admin-paper-name">${title}<div class="admin-paper-links"><a class="admin-catalog-source" href="${esc(url)}">查看原文 ↗</a>${!remainingType ? '<small class="admin-completed-label">全部已完成</small>' : ''}${paper.source_type === 'paper' ? `<button class="text-link admin-show-parts" type="button" data-parts-paper="${esc(paper.id)}" aria-expanded="${expandedPaper === paper.id}">${expandedPaper === paper.id ? '收起篇目' : remainingType ? '按篇目排队' : '查看篇目'} <span aria-hidden="true">${expandedPaper === paper.id ? '−' : '+'}</span></button>` : ''}</div></div>${progressCell('文章精读', paper.sentence_total ?? paper.total, paper.sentence_cached ?? paper.cached, action('sentence'))}${progressCell('题面精读', paper.analysis_text_total, paper.analysis_text_cached, action('text'))}${progressCell('做题精读', paper.analysis_solving_total, paper.analysis_solving_cached, action('question'))}${expandedPaper === paper.id ? sectionRows(paper.id) : ''}</article>`;
+    const title = remainingType ? `<button class="admin-paper-queue" type="button" data-priority-paper="${esc(paper.id)}" data-priority-type="${remainingType}" title="${queued ? '已加入' : '点击加入'}${typeLabels[remainingType]}队列"${prioritySaving || queued ? ' disabled' : ''}><strong>${esc(paper.title)}</strong><span>${queued ? '已排队' : '+ 加入队列'}</span></button>` : `<a href="${esc(url)}"><strong>${esc(paper.title)}</strong></a>`;
+    return `${heading}<article class="admin-paper-row${remainingType ? '' : ' is-complete'}"><div class="admin-paper-name">${title}<div class="admin-paper-links"><a class="admin-catalog-source" href="${esc(url)}">查看原文 ↗</a>${!remainingType ? '<small class="admin-completed-label">全部已完成</small>' : ''}<button class="text-link admin-show-parts" type="button" data-parts-paper="${esc(paper.id)}" aria-expanded="${expandedPaper === paper.id}">${expandedPaper === paper.id ? '收起篇目' : remainingType ? '按篇目排队' : '查看篇目'} <span aria-hidden="true">${expandedPaper === paper.id ? '−' : '+'}</span></button></div></div>${progressCell('文章精读', paper.sentence_total ?? paper.total, paper.sentence_cached ?? paper.cached, action('sentence'))}${progressCell('题面精读', paper.analysis_text_total, paper.analysis_text_cached, action('text'))}${progressCell('做题精读', paper.analysis_solving_total, paper.analysis_solving_cached, action('question'))}${expandedPaper === paper.id ? sectionRows(paper.id) : ''}</article>`;
   }).join('') : `<div class="admin-empty"><p>${!boardPapers.length ? `${boardNames[selectedBoard]}目录暂无内容` : query ? '没有符合当前搜索和筛选的内容' : catalogFilter === 'unfinished' ? '这个栏目已全部完成' : catalogFilter === 'completed' ? '这个栏目暂时没有已完成的内容' : catalogFilter === 'queued' ? '这个栏目暂时没有加入优先队列的内容' : '没有匹配的内容'}</p>${filtering && boardPapers.length ? '<button class="text-link" type="button" data-reset-catalog>清除筛选，查看全部</button>' : ''}</div>`;
   el('admin-paper-pagination').hidden = pages <= 1;
   el('admin-paper-page').textContent = `${paperPage + 1} / ${pages}`;
@@ -310,7 +306,7 @@ function setProgressBoard(board: Board) {
   search.value = saved?.query ?? '';
   paperPage = saved?.page ?? 0;
   catalogFilter = saved?.filter ?? 'all';
-  search.placeholder = board === 'NEWS' ? '搜索文章标题' : `搜索${boardNames[board]}试卷、年份`;
+  search.placeholder = `搜索${boardNames[board]}试卷、年份`;
   root.querySelectorAll<HTMLButtonElement>('[data-progress-board]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.progressBoard === board)));
   renderPapers();
 }
@@ -353,7 +349,7 @@ async function loadSections(paperId: string) {
     if (expandedPaper && expandedPaper !== paperId && !sectionsByPaper.has(expandedPaper)) void loadSections(expandedPaper);
   }
 }
-async function selectPriority(target: { paperId: string; sectionId: string | null; type: JobType; sourceType?: 'paper' | 'news' } | null) {
+async function selectPriority(target: { paperId: string; sectionId: string | null; type: JobType } | null) {
   if (prioritySaving) return;
   prioritySaving = true;
   renderPapers();
@@ -510,7 +506,7 @@ el('admin-paper-list').addEventListener('click', event => {
   if (button?.hasAttribute('data-reset-catalog')) {
     resetCatalogFilters();
   } else if (button?.dataset.priorityPaper) {
-    void selectPriority({ paperId: button.dataset.priorityPaper, sourceType: button.dataset.prioritySource === 'news' ? 'news' : 'paper', sectionId: button.dataset.prioritySection || null, type: button.dataset.priorityType as JobType });
+    void selectPriority({ paperId: button.dataset.priorityPaper, sectionId: button.dataset.prioritySection || null, type: button.dataset.priorityType as JobType });
   } else if (button?.dataset.partsPaper) {
     const paperId = button.dataset.partsPaper;
     expandedPaper = expandedPaper === paperId ? null : paperId;

@@ -90,7 +90,7 @@ test('counts valid compatible text and solving caches once; ignores stale and in
 test('public progress and admin retain a paper with complete articles but missing question analyses', async t => {
   mockQuestionProgress(t, {
     questions: [question('q1')],
-    fallback: sql => ({ rows: sql.includes("'news'::text source_type") ? [] : [{
+    fallback: sql => ({ rows: [{
       id: 'paper', total: 10, cached: 10, analysis_total: 10, analysis_cached: 10,
       source_type: 'paper', source_id: 'paper', priority: 0, sort_order: 0,
     }] }),
@@ -116,7 +116,7 @@ test('admin catalog retains completed papers and counts all three kinds of reusa
       })),
       { question_id: q.id, content_hash: solvingHash(q), prompt_version: config.promptVersion, analysis_json: solving },
     ],
-    fallback: sql => ({ rows: sql.includes("'news'::text source_type") ? [] : [{ id: 'paper', total: 10, cached: 10 }] }),
+    fallback: sql => ({ rows: [{ id: 'paper', total: 10, cached: 10 }] }),
   });
   const completed = await listAdminPapers();
   assert.equal(completed.length, 1);
@@ -134,7 +134,7 @@ test('admin overview includes type totals and safe request details without unuse
         { job_type: 'text', pending: 2, running: 1, failed: 3, oldest_pending: created, oldest_running: created },
         { job_type: 'question', pending: 1, running: 0, failed: 0, oldest_pending: created, oldest_running: null },
       ] };
-      if (sql.includes('paper_total')) return { rows: [{ total: 10, cached: 8, current_cached: 6, paper_total: 10, news_total: 0 }] };
+      if (sql.includes('paper_total')) return { rows: [{ total: 10, cached: 8, current_cached: 6, paper_total: 10 }] };
       if (sql.includes('SELECT j.id, j.job_type')) {
         assert.deepEqual(params.slice(3), ['text', 'pending']);
         assert.match(sql, /j\.job_type=\$4/);

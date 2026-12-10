@@ -7,8 +7,8 @@ const { READING_PROGRESS_BOARDS, isReadingProgressBoard, parseReadingProgressInp
   await tsImport('../../apps/api/src/reading-progress-store.ts', import.meta.url);
 const { createReadingProgressStore } = await tsImport('../../apps/web/src/scripts/reading-progress.ts', import.meta.url);
 
-test('reading progress is limited to one row for each of the four library boards', () => {
-  assert.deepEqual(READING_PROGRESS_BOARDS, ['cet4', 'cet6', 'postgraduate', 'news']);
+test('reading progress is limited to one row for each library board', () => {
+  assert.deepEqual(READING_PROGRESS_BOARDS, ['cet4', 'cet6', 'postgraduate']);
   for (const board of READING_PROGRESS_BOARDS) assert.equal(isReadingProgressBoard(board), true);
   assert.equal(isReadingProgressBoard('admin'), false);
 });
@@ -21,7 +21,6 @@ test('reading progress input keeps valid positions and rejects invalid modes or 
     itemId: 'cet6-2020-12-1', mode: 'intensive', sectionId: 'section-1', sentenceId: 'sentence-1',
     sentenceNumber: 3, sentencePreview: 'A sentence.',
   });
-  assert.equal(parseReadingProgressInput('news', { itemId: 'article-1', mode: 'practice' }), null);
   assert.equal(parseReadingProgressInput('cet4', { itemId: 'paper', mode: 'intensive', sentenceNumber: 0 }), null);
   assert.equal(parseReadingProgressInput('cet4', { itemId: 'paper', mode: 'intensive', sectionTitle: 'x'.repeat(301) }), null);
 });
@@ -29,7 +28,7 @@ test('reading progress input keeps valid positions and rejects invalid modes or 
 test('fresh databases and existing deployments apply the same reading progress schema', () => {
   const migration = readFileSync('db/migrations/026_reading_progress.sql', 'utf8');
   assert.equal(readFileSync('db/init/026_reading_progress.sql', 'utf8'), migration);
-  assert.match(migration, /board TEXT PRIMARY KEY CHECK \(board IN \('cet4', 'cet6', 'postgraduate', 'news'\)\)/);
+  assert.match(migration, /board TEXT PRIMARY KEY CHECK \(board IN \('cet4', 'cet6', 'postgraduate'\)\)/);
   assert.match(readFileSync('apps/api/src/reading-progress-store.ts', 'utf8'), /ON CONFLICT \(board\) DO UPDATE/);
   assert.match(readFileSync('scripts/deploy-server.sh', 'utf8'), /db\/migrations\/026_reading_progress\.sql/);
 });

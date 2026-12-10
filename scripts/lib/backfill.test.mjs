@@ -13,9 +13,8 @@ const config = {
 
 const candidate = (id, sentenceIndex) => ({
   id, owner_id: 'paper-1', source_text: `Sentence ${sentenceIndex}.`, source_hash: `source-${id}`,
-  paper_id: 'paper-1', article_id: null, title: 'Paper', previous_sentence: null,
+  paper_id: 'paper-1', title: 'Paper', previous_sentence: null,
   next_sentence: null, paragraph_index: 0, sentence_index: sentenceIndex,
-  news_batch_at: null, news_published_at: null,
   section_id: 'paper-1-section-1',
 });
 
@@ -44,8 +43,7 @@ test('backfill queues one missing sentence and advances its cursor without skipp
   const result = await fillBackgroundQueue(pool, config);
   assert.equal(result.queued, 1);
   assert.deepEqual(result.nextCursor, {
-    source: 'paper', owner_id: 'paper-1', paragraph_index: 0, sentence_index: 0,
-    batch_at: null, published_at: null,
+    owner_id: 'paper-1', paragraph_index: 0, sentence_index: 0,
   });
   assert.equal(result.scanHasMore, false);
   assert.equal(result.scanComplete, false, 'Filling capacity must not skip the unexamined candidate');
@@ -80,8 +78,7 @@ test('backfill retains its cursor past a full page with no queueable candidates'
   assert.equal(result.scanHasMore, true);
   assert.equal(result.scanComplete, false);
   assert.deepEqual(result.nextCursor, {
-    source: 'paper', owner_id: 'paper-1', paragraph_index: 0, sentence_index: 49,
-    batch_at: null, published_at: null,
+    owner_id: 'paper-1', paragraph_index: 0, sentence_index: 49,
   });
 });
 
@@ -161,27 +158,6 @@ test('backfill excludes sections hidden as shared readings', async () => {
   assert.match(orderedQuery, /FROM shared_paper_sections shared/);
   assert.match(orderedQuery, /shared\.section_id = ordered\.section_id/);
   assert.match(orderedQuery, /ordered\.source_text ~ '\[A-Za-z\]'/, 'instruction-only text is not a sentence-analysis candidate');
-});
-
-test('backfill orders latest news batches before paper candidates', async () => {
-  let orderedQuery = '';
-  const pool = {
-    async query(sql) {
-      const text = String(sql);
-      if (text.includes('COUNT(*) FILTER')) return { rows: [{ total: 0, background: 0 }] };
-      if (text.includes('WITH ordered')) {
-        orderedQuery = text;
-        return { rows: [] };
-      }
-      return { rows: [] };
-    },
-  };
-  await fillBackgroundQueue(pool, config);
-  assert.match(orderedQuery, /n\.batch_at AS news_batch_at/);
-  assert.match(orderedQuery, /ORDER BY \(article_id IS NOT NULL\) DESC/);
-  assert.match(orderedQuery, /news_batch_at DESC NULLS LAST/);
-  assert.match(orderedQuery, /news_published_at DESC NULLS LAST/);
-  assert.doesNotMatch(orderedQuery, /learning_order IS NULL/, 'curriculum news must also enter the sentence analysis worker queue');
 });
 
 test('question text backfill queues displayed prompts/options with the API cache key', async () => {

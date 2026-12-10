@@ -1,6 +1,6 @@
 import { Pool } from 'pg';
 import { createHash } from 'node:crypto';
-import { AnswersSchema, contextHash, hasWordTokens, validateAnalysis, validateNewsAnalysis, validateQuestionAnalysis, type Answers, type PracticeResult } from '@cet-reading/contracts';
+import { AnswersSchema, contextHash, hasWordTokens, validateAnalysis, validateQuestionAnalysis, type Answers, type PracticeResult } from '@cet-reading/contracts';
 import { config } from './config.js';
 import { ANALYSIS_BATCH_LOCK_ID, analysisErrorCode } from '@cet-reading/contracts/analysis-jobs';
 import { presentPaper } from '@cet-reading/contracts/shared-reading';
@@ -39,8 +39,7 @@ export class AnalysisPausedError extends Error {
 
 type SentenceRow = {
   id: string;
-  paper_id: string | null;
-  article_id: string | null;
+  paper_id: string;
   source_text: string;
   source_hash: string;
   title: string;
@@ -48,7 +47,6 @@ type SentenceRow = {
   year: number;
   previous_sentence: string | null;
   next_sentence: string | null;
-  content_kind: 'paper' | 'news';
 };
 
 export async function listPapers(includeProgress = true) {
@@ -280,20 +278,18 @@ export async function submitPracticeAttempt(id: string) {
 export async function getSentence(id: string) {
   const result = await pool.query<SentenceRow>(
     `WITH ordered AS (
-       SELECT s.id, s.paper_id, s.article_id, s.source_text, s.source_hash,
-              COALESCE(p.title,n.title) AS title, COALESCE(p.exam_level,'NEWS') AS exam_level, p.year,
-              CASE WHEN n.id IS NULL THEN 'paper' ELSE 'news' END AS content_kind,
+       SELECT s.id, s.paper_id, s.source_text, s.source_hash,
+              p.title, p.exam_level, p.year,
               lag(s.source_text) OVER w AS previous_sentence,
               lead(s.source_text) OVER w AS next_sentence
-       FROM sentences s LEFT JOIN papers p ON p.id = s.paper_id LEFT JOIN news_articles n ON n.id = s.article_id
-       WHERE (p.status = 'published' OR n.status = 'published')
-         AND (s.paper_id = (SELECT paper_id FROM sentences WHERE id = $1)
-              OR s.article_id = (SELECT article_id FROM sentences WHERE id = $1))
+       FROM sentences s JOIN papers p ON p.id = s.paper_id
+       WHERE p.status = 'published'
+         AND s.paper_id = (SELECT paper_id FROM sentences WHERE id = $1)
          AND NOT EXISTS (
            SELECT 1 FROM shared_paper_sections shared
            WHERE shared.paper_id = s.paper_id AND shared.section_id = s.section_id
          )
-       WINDOW w AS (PARTITION BY s.paper_id,s.article_id ORDER BY s.paragraph_index, s.sentence_index)
+       WINDOW w AS (PARTITION BY s.paper_id ORDER BY s.paragraph_index, s.sentence_index)
      )
      SELECT * FROM ordered WHERE id = $1`,
     [id],
@@ -304,45 +300,43 @@ export async function getSentence(id: string) {
     title: sentence.title,
     previousSentence: sentence.previous_sentence,
     nextSentence: sentence.next_sentence,
-    contentKind: sentence.content_kind,
   };
   return { ...sentence, context, context_hash: contextHash(context) };
 }
 
-export async function getCachedAnalysis(sentenceId: string, sourceHash: string, contextHashValue: string, source: string, contentKind: 'paper' | 'news' = 'paper') {
+export async function getCachedAnalysis(sentenceId: string, sourceHash: string, contextHashValue: string, source: string) {
   const result = await pool.query(
     `SELECT analysis_json FROM sentence_analyses
        WHERE sentence_id = $1 AND source_hash = $2
-       AND (context_hash = $3 OR ($9::text = 'news' AND context_json->>'contentKind' IS NULL))
+       AND context_hash = $3
        AND prompt_version = ANY($4::text[]) AND model = ANY($5::text[]) AND mode = $6 AND status = 'succeeded'
      ORDER BY (model = $7) DESC, (prompt_version = $8) DESC, updated_at DESC`,
-    [sentenceId, sourceHash, contextHashValue, config.cachePromptVersions, cacheModels(), config.mode, config.regenerationModel, config.promptVersion, contentKind],
+    [sentenceId, sourceHash, contextHashValue, config.cachePromptVersions, cacheModels(), config.mode, config.regenerationModel, config.promptVersion],
   );
   for (const row of result.rows) {
-    try { return contentKind === 'news' ? validateNewsAnalysis(source, row.analysis_json) : validateAnalysis(source, row.analysis_json); }
+    try { return validateAnalysis(source, row.analysis_json); }
     catch { /* Preserve old records, but never serve incomplete or placeholder analyses. */ }
   }
   return undefined;
 }
 
-export async function getSectionCachedAnalyses(paperId: string, sectionId: string, news = false) {
+export async function getSectionCachedAnalyses(paperId: string, sectionId: string) {
   // Compute neighbours across the entire paper before selecting the section,
   // keeping the same context and cache keys as an individual sentence request.
   const sentences = await pool.query<SentenceRow>(
     `WITH ordered AS (
-       SELECT s.id, s.source_text, s.source_hash, COALESCE(s.section_id,s.article_id || '-body') AS section_id, COALESCE(p.title,n.title) AS title,
+       SELECT s.id, s.source_text, s.source_hash, s.section_id, p.title,
               lag(s.source_text) OVER w AS previous_sentence,
               lead(s.source_text) OVER w AS next_sentence
-       FROM sentences s LEFT JOIN papers p ON p.id = s.paper_id LEFT JOIN news_articles n ON n.id = s.article_id
-       WHERE (($3::boolean = FALSE AND s.paper_id = $1 AND p.status = 'published')
-           OR ($3::boolean = TRUE AND s.article_id = $1 AND n.status = 'published'))
+       FROM sentences s JOIN papers p ON p.id = s.paper_id
+       WHERE s.paper_id = $1 AND p.status = 'published'
          AND NOT EXISTS (
            SELECT 1 FROM shared_paper_sections shared
            WHERE shared.paper_id = s.paper_id AND shared.section_id = s.section_id
          )
        WINDOW w AS (ORDER BY s.paragraph_index, s.sentence_index)
      ) SELECT * FROM ordered WHERE section_id = $2`,
-    [paperId, sectionId, news],
+    [paperId, sectionId],
   );
   if (!sentences.rows.length) return [];
   const candidates = await pool.query(
@@ -355,26 +349,14 @@ export async function getSectionCachedAnalyses(paperId: string, sectionId: strin
   );
   const byId = new Map(sentences.rows.map(row => [row.id, {
     ...row,
-    contextHash: contextHash({ title: row.title, previousSentence: row.previous_sentence, nextSentence: row.next_sentence, contentKind: news ? 'news' : 'paper' }),
+    contextHash: contextHash({ title: row.title, previousSentence: row.previous_sentence, nextSentence: row.next_sentence }),
   }]));
-  const cached = new Map<string, { sentenceId: string; source: string; result: ReturnType<typeof validateAnalysis> | ReturnType<typeof validateNewsAnalysis> }>();
+  const cached = new Map<string, { sentenceId: string; source: string; result: ReturnType<typeof validateAnalysis> }>();
   for (const row of candidates.rows) {
     const sentence = byId.get(row.sentence_id);
-    const legacyContext = row.context_json && typeof row.context_json === 'object' ? row.context_json as Record<string, unknown> : null;
-    const compatibleContext = sentence && (
-      sentence.contextHash === row.context_hash ||
-      (
-        news &&
-        legacyContext !== null &&
-        legacyContext.contentKind === undefined &&
-        legacyContext.title === sentence.title &&
-        (legacyContext.previousSentence ?? null) === sentence.previous_sentence &&
-        (legacyContext.nextSentence ?? null) === sentence.next_sentence
-      )
-    );
-    if (!sentence || cached.has(sentence.id) || sentence.source_hash !== row.source_hash || !compatibleContext) continue;
+    if (!sentence || cached.has(sentence.id) || sentence.source_hash !== row.source_hash || sentence.contextHash !== row.context_hash) continue;
     try {
-      cached.set(sentence.id, { sentenceId: sentence.id, source: sentence.source_text, result: news ? validateNewsAnalysis(sentence.source_text, row.analysis_json) : validateAnalysis(sentence.source_text, row.analysis_json) });
+      cached.set(sentence.id, { sentenceId: sentence.id, source: sentence.source_text, result: validateAnalysis(sentence.source_text, row.analysis_json) });
     } catch { /* A prefetch has the same quality checks and fallback rules as a click. */ }
   }
   return [...cached.values()];
@@ -707,9 +689,7 @@ export async function getJob(id: string) {
           const input = question_json as QuestionAnalysisInput;
           return { questionType: input.question_type, options: input.options, answer: input.answer, paragraphs: input.paragraphs };
         })())
-      : context_json?.contentKind === 'news'
-        ? validateNewsAnalysis(source_text, analysis_json)
-        : validateAnalysis(source_text, analysis_json);
+      : validateAnalysis(source_text, analysis_json);
     }
     catch { /* The normal analysis endpoint will recover a missing/invalid cache. */ }
   }
