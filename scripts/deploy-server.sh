@@ -154,6 +154,7 @@ if [[ "$seed_required" == 1 ]]; then
 fi
 database_psql < db/migrations/017_analysis_runtime_settings.sql
 database_psql < db/migrations/018_analysis_admin_phase2.sql
+database_psql < db/migrations/040_restore_daily_news.sql
 database_psql < db/migrations/019_analysis_news_priorities.sql
 database_psql < db/migrations/020_question_analysis.sql
 database_psql < db/migrations/021_analysis_priority_target.sql
@@ -171,7 +172,6 @@ database_psql < db/migrations/032_approval_friends_executor.sql
 database_psql < db/migrations/033_approval_deadlines_scores.sql
 database_psql < db/migrations/034_approval_integrity.sql
 database_psql < db/migrations/036_analysis_reasoning_effort.sql
-database_psql < db/migrations/040_restore_daily_news.sql
 database_psql <<'SQL'
 DELETE FROM analysis_jobs job
 USING sentences sentence
