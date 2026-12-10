@@ -101,6 +101,7 @@ prepare() {
   set_env_value WORKER_CONCURRENCY 4
   set_env_value ANALYSIS_MAX_ATTEMPTS 3
   set_env_value BACKFILL_TARGET 8
+  set_env_value NEWS_ENABLED true
   compose config --quiet
   node scripts/deployment-release.mjs plan .deployment/current.env "$candidate" > ".deployment/$commit.plan"
   cat ".deployment/$commit.plan"
