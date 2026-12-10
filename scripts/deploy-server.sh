@@ -71,7 +71,7 @@ prepare() {
   else
     local complete=1 container image service
     printf 'CET_RELEASE_COMMIT=%s\n' "$old_commit" > .deployment/baseline.env
-    for service in api worker web; do
+    for service in api worker news web; do
       container="$(docker compose ps -a -q "$service" | head -1)"
       if [[ -z "$container" ]]; then complete=0; break; fi
       image="$(docker inspect --format '{{.Image}}' "$container")"
@@ -132,6 +132,7 @@ if [[ "$has_papers" != "papers" ]]; then
   database_psql < db/migrations/010_replace_simulated_paper.sql
   database_psql < db/migrations/011_analysis_regeneration.sql
   database_psql < db/migrations/012_remove_quote_only_sentence.sql
+  database_psql < db/migrations/014_news.sql
   database_psql < db/migrations/015_analysis_queue_resilience.sql
   # Shared reading chapters are hidden in the UI and must not consume analysis work.
   database_psql < db/migrations/016_shared_reading.sql
@@ -150,9 +151,11 @@ if [[ "$seed_required" == 1 ]]; then
 fi
 database_psql < db/migrations/017_analysis_runtime_settings.sql
 database_psql < db/migrations/018_analysis_admin_phase2.sql
+database_psql < db/migrations/019_analysis_news_priorities.sql
 database_psql < db/migrations/020_question_analysis.sql
 database_psql < db/migrations/021_analysis_priority_target.sql
 database_psql < db/migrations/022_analysis_priority_queue.sql
+database_psql < db/migrations/023_analysis_priority_news.sql
 database_psql < db/migrations/024_analysis_queue_capacity.sql
 database_psql < db/migrations/025_analysis_backfill_retries.sql
 database_psql < db/migrations/026_reading_progress.sql
@@ -165,7 +168,7 @@ database_psql < db/migrations/032_approval_friends_executor.sql
 database_psql < db/migrations/033_approval_deadlines_scores.sql
 database_psql < db/migrations/034_approval_integrity.sql
 database_psql < db/migrations/036_analysis_reasoning_effort.sql
-database_psql < db/migrations/039_remove_agent_learning.sql
+database_psql < db/migrations/040_restore_daily_news.sql
 database_psql <<'SQL'
 DELETE FROM analysis_jobs job
 USING sentences sentence
@@ -210,7 +213,7 @@ verify_release() {
   load_release
   trap recover_on_error ERR
   local service container
-  for service in api worker web; do
+  for service in api worker news web; do
     container="$(compose ps -q "$service")"
     [[ -n "$container" && "$(docker inspect --format '{{.State.Status}}' "$container")" == running ]]
   done
@@ -234,7 +237,7 @@ rollback() {
   candidate=.deployment/rollback.env
   if [[ "${4:-}" == force && -f .deployment/previous.env ]]; then candidate=.deployment/previous.env; fi
   load_release --local
-  compose up -d --no-build --pull never --wait --wait-timeout 120 api worker web
+  compose up -d --no-build --pull never --wait --wait-timeout 120 api worker news web
   cp "$candidate" .deployment/current.env
   rm -f ".deployment/$commit.applying"
   echo 'Previous application images restored; database contents retained.'

@@ -13,6 +13,7 @@
 .reading-room .reader-topline > .text-link { min-height: 44px; }
 .reading-room .reader-heading { margin-bottom: 18px; }
 .reading-room .reader-heading h1 { font-size: clamp(1.5rem, 2.4vw, 1.75rem); font-weight: 600; line-height: 1.4; letter-spacing: -.025em; text-wrap: pretty; }
+.reading-room .news-reader .reader-heading h1 { max-width: none; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 500; line-height: 1.3; }
 .reader-details { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; margin-top: 7px; color: var(--muted); font-size: 12px; line-height: 1.7; }
 .reader-details:empty { margin: 0; }
 .reading-room .mode-switch { align-items: center; border: 1px solid var(--line); background: transparent; }
@@ -50,6 +51,7 @@ html.reading-fullscreen .reading-progress { top: 0; }
 .reading-room .study-section-link[aria-current='page'] { border-color: var(--panel-line); color: var(--ink); background: var(--paper); }
 .reading-room .study-section-link:hover { background: var(--paper-warm); }
 .reading-room .intensive-layout { display: block; padding-top: 0; }
+.reading-room .news-reader .intensive-layout { padding-top: 22px; }
 .reading-room .passage-section { padding: 0; border: 0; border-radius: 0; background: transparent; }
 .reading-room .passage-title { margin: 0 0 12px; padding: 0; border: 0; color: var(--ink); font-size: 1rem; font-weight: 550; }
 .reading-instructions { margin-bottom: 18px; color: var(--muted); font-size: 12px; }

@@ -43,7 +43,8 @@ test('backfill queues one missing sentence and advances its cursor without skipp
   const result = await fillBackgroundQueue(pool, config);
   assert.equal(result.queued, 1);
   assert.deepEqual(result.nextCursor, {
-    owner_id: 'paper-1', paragraph_index: 0, sentence_index: 0,
+    source: 'paper', owner_id: 'paper-1', paragraph_index: 0, sentence_index: 0,
+    batch_at: null, published_at: null,
   });
   assert.equal(result.scanHasMore, false);
   assert.equal(result.scanComplete, false, 'Filling capacity must not skip the unexamined candidate');
@@ -78,7 +79,8 @@ test('backfill retains its cursor past a full page with no queueable candidates'
   assert.equal(result.scanHasMore, true);
   assert.equal(result.scanComplete, false);
   assert.deepEqual(result.nextCursor, {
-    owner_id: 'paper-1', paragraph_index: 0, sentence_index: 49,
+    source: 'paper', owner_id: 'paper-1', paragraph_index: 0, sentence_index: 49,
+    batch_at: null, published_at: null,
   });
 });
 

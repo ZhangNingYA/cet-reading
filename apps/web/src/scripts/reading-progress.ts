@@ -1,4 +1,4 @@
-export type ReadingBoard = 'cet4' | 'cet6' | 'postgraduate';
+export type ReadingBoard = 'cet4' | 'cet6' | 'postgraduate' | 'news';
 
 export type ReadingProgress = {
   itemId: string;

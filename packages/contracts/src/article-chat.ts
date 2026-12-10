@@ -8,6 +8,7 @@ export const CHAT_CONTEXT_LIMIT = 120000;
 
 const identifier = z.string().trim().min(1).max(220).refine(value => !/[\u0000-\u001f]/.test(value));
 export const ArticleChatTargetSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('news'), id: identifier }).strict(),
   z.object({ kind: z.literal('paper'), id: identifier, sectionId: identifier }).strict(),
 ]);
 export const ArticleChatMessageSchema = z.object({
@@ -33,6 +34,10 @@ export type ArticleChatRequest = z.infer<typeof ArticleChatRequestSchema>;
 export type ArticleChatContext = {
   title: string;
   paragraphs: string[];
+  contentKind?: 'news' | 'paper';
+  author?: string;
+  sourceName?: string;
+  publishedAt?: string;
   instructions?: string;
   questions?: Array<{ prompt: string; options: Array<{ key: string; text: string }> }>;
 };

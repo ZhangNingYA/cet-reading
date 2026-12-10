@@ -14,7 +14,7 @@ async function loadPapers() {
   try {
     const { papers } = await json('/api/papers');
     if (!Array.isArray(papers)) return;
-    for (const section of homeSections) {
+    for (const section of homeSections.filter(section => section.slug !== 'news')) {
       const available: Paper[] = papers.filter((paper: Paper) => section.examLevels.includes(paper.exam_level)
         && paper.content_kind === 'imported' && paper.content_state === 'local' && paper.has_content);
       const note = home?.querySelector<HTMLElement>(`[data-board-note="${section.slug}"]`);

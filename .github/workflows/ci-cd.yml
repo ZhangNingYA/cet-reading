@@ -69,6 +69,7 @@ jobs:
           docker compose config --quiet
           CET_API_IMAGE=ghcr.io/example/project/api@sha256:$(printf 'a%.0s' {1..64})
           CET_WORKER_IMAGE=ghcr.io/example/project/worker@sha256:$(printf 'b%.0s' {1..64})
+          export CET_NEWS_IMAGE=$CET_WORKER_IMAGE
           CET_WEB_IMAGE=ghcr.io/example/project/web@sha256:$(printf 'c%.0s' {1..64})
           export CET_API_IMAGE CET_WORKER_IMAGE CET_WEB_IMAGE
           docker compose -f docker-compose.yml -f docker-compose.production.yml config --quiet

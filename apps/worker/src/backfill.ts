@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { contextHash, validateAnalysis, validateQuestionAnalysis, type SentenceAnalysis } from '@cet-reading/contracts';
+import { contextHash, validateAnalysis, validateNewsAnalysis, validateQuestionAnalysis, type SentenceAnalysis, type NewsSentenceAnalysis } from '@cet-reading/contracts';
 import type { RuntimeConfig } from '@cet-reading/contracts/config';
 import type { Pool } from 'pg';
 import { readRuntimeSettings } from './runtime-settings.js';
@@ -17,24 +17,30 @@ type Candidate = {
   owner_id: string;
   source_text: string;
   source_hash: string;
-  paper_id: string;
+  paper_id: string | null;
+  article_id: string | null;
   section_id: string | null;
   title: string;
   previous_sentence: string | null;
   next_sentence: string | null;
   paragraph_index: number;
   sentence_index: number;
+  news_batch_at: Date | string | null;
+  news_published_at: Date | string | null;
 };
 
 type CandidateWithContext = Candidate & {
-  context_json: { title: string; previousSentence: string | null; nextSentence: string | null };
+  context_json: { title: string; previousSentence: string | null; nextSentence: string | null; contentKind?: 'paper' | 'news' };
   context_hash: string;
 };
 
 type Cursor = {
+  source: 'news' | 'paper';
   owner_id: string;
   paragraph_index: number;
   sentence_index: number;
+  batch_at: string | null;
+  published_at: string | null;
 };
 
 type ExistingCache = {
@@ -98,17 +104,34 @@ type ExistingQuestionJob = {
 
 type QuestionCursor = { question_id: string };
 
+function toIso(value: Date | string | null | undefined) {
+  if (value == null) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 function cursorFromCandidate(candidate: Candidate): Cursor {
+  const news = Boolean(candidate.article_id);
   return {
+    source: news ? 'news' : 'paper',
     owner_id: candidate.owner_id,
     paragraph_index: candidate.paragraph_index,
     sentence_index: candidate.sentence_index,
+    batch_at: news ? toIso(candidate.news_batch_at) : null,
+    published_at: news ? toIso(candidate.news_published_at) : null,
   };
 }
 
 function contextMatches(candidate: CandidateWithContext, contextHashValue: string, contextJson: unknown) {
   if (candidate.context_hash === contextHashValue) return true;
-  return false;
+  // Jobs created before News carried contentKind have the same sentence
+  // context under a different hash. Reuse them instead of duplicating work.
+  if (!candidate.article_id || !contextJson || typeof contextJson !== 'object') return false;
+  const legacy = contextJson as Record<string, unknown>;
+  return legacy.contentKind === undefined &&
+    legacy.title === candidate.context_json.title &&
+    (legacy.previousSentence ?? null) === candidate.context_json.previousSentence &&
+    (legacy.nextSentence ?? null) === candidate.context_json.nextSentence;
 }
 
 function sleep(ms: number, signal: AbortSignal) {
@@ -128,25 +151,53 @@ function sleep(ms: number, signal: AbortSignal) {
 }
 
 async function loadCandidates(pool: Pool, limit: number, cursor: Cursor | null) {
-  const cursorClause = cursor ? `AND (paper_id > $1::text OR (paper_id = $1::text AND (paragraph_index, sentence_index) > ($2::integer, $3::integer)))` : '';
+  const cursorClause = cursor ? `AND (
+    (
+      $1::text = 'news' AND (
+        article_id IS NULL OR (
+          article_id IS NOT NULL AND (
+            news_batch_at < $2::timestamptz OR
+            (news_batch_at = $2::timestamptz AND (
+              news_published_at < $3::timestamptz OR
+              (news_published_at = $3::timestamptz AND (
+                article_id < $4::text OR
+                (article_id = $4::text AND
+                  (paragraph_index, sentence_index) > ($5::integer, $6::integer))
+                )
+              )
+            ))
+          )
+        )
+      )
+    ) OR (
+      $1::text = 'paper' AND article_id IS NULL AND (
+        paper_id > $4::text OR
+        (paper_id = $4::text AND
+          (paragraph_index, sentence_index) > ($5::integer, $6::integer))
+      )
+    )
+  )` : '';
   const params = cursor
-    ? [cursor.owner_id, cursor.paragraph_index, cursor.sentence_index, limit]
+    ? [cursor.source, cursor.batch_at, cursor.published_at, cursor.owner_id,
+      cursor.paragraph_index, cursor.sentence_index, limit]
     : [limit];
-  const limitParameter = cursor ? '$4' : '$1';
+  const limitParameter = cursor ? '$7' : '$1';
   const result = await pool.query<Candidate>(
     `WITH ordered AS (
-       SELECT s.id, s.paper_id AS owner_id,
-              s.source_text, s.source_hash, s.paper_id,
+       SELECT s.id, COALESCE(s.paper_id, s.article_id) AS owner_id,
+              s.source_text, s.source_hash, s.paper_id, s.article_id,
               s.section_id,
-              p.title,
+              COALESCE(p.title, n.title, '') AS title,
+              n.batch_at AS news_batch_at, n.published_at AS news_published_at,
               lag(s.source_text) OVER w AS previous_sentence,
               lead(s.source_text) OVER w AS next_sentence,
               s.paragraph_index, s.sentence_index
        FROM sentences s
-       JOIN papers p ON p.id = s.paper_id
-       WHERE p.status = 'published'
+       LEFT JOIN papers p ON p.id = s.paper_id
+       LEFT JOIN news_articles n ON n.id = s.article_id
+       WHERE (p.status = 'published' OR n.status = 'published')
        WINDOW w AS (
-         PARTITION BY s.paper_id
+         PARTITION BY s.paper_id, s.article_id
          ORDER BY s.paragraph_index, s.sentence_index
        )
      )
@@ -158,7 +209,11 @@ async function loadCandidates(pool: Pool, limit: number, cursor: Cursor | null) 
            )
        AND ordered.source_text ~ '[A-Za-z]'
        ${cursorClause}
-     ORDER BY paper_id,
+     ORDER BY (article_id IS NOT NULL) DESC,
+              news_batch_at DESC NULLS LAST,
+              news_published_at DESC NULLS LAST,
+              CASE WHEN article_id IS NOT NULL THEN article_id END DESC NULLS LAST,
+              CASE WHEN article_id IS NULL THEN paper_id END ASC NULLS LAST,
               paragraph_index, sentence_index
      LIMIT ${limitParameter}`,
     params,
@@ -168,6 +223,7 @@ async function loadCandidates(pool: Pool, limit: number, cursor: Cursor | null) 
       title: row.title,
       previousSentence: row.previous_sentence,
       nextSentence: row.next_sentence,
+      ...(row.article_id ? { contentKind: 'news' as const } : {}),
     };
     return { ...row, context_json, context_hash: contextHash(context_json) };
   });
@@ -194,13 +250,13 @@ async function loadExisting(pool: Pool, candidates: CandidateWithContext[], conf
     ),
   ]);
   const byId = new Map(candidates.map(candidate => [candidate.id, candidate]));
-  const caches = new Map<string, SentenceAnalysis>();
+  const caches = new Map<string, SentenceAnalysis | NewsSentenceAnalysis>();
   for (const row of cacheRows.rows) {
     const candidate = byId.get(row.sentence_id);
     if (!candidate || caches.has(row.sentence_id) || candidate.source_hash !== row.source_hash ||
         !contextMatches(candidate, row.context_hash, row.context_json)) continue;
     try {
-      caches.set(row.sentence_id, validateAnalysis(candidate.source_text, row.analysis_json));
+      caches.set(row.sentence_id, candidate.article_id ? validateNewsAnalysis(candidate.source_text, row.analysis_json) : validateAnalysis(candidate.source_text, row.analysis_json));
     } catch {
       // Invalid historical results must be regenerated by the queue.
     }

@@ -3,6 +3,13 @@ import type { Pool } from 'pg';
 import { pool } from './store.js';
 
 export async function loadArticleChatContext(target: ArticleChatTarget, db: Pick<Pool, 'query'> = pool): Promise<ArticleChatContext | null> {
+  if (target.kind === 'news') {
+    const result = await db.query<ArticleChatContext>(
+      `SELECT title, paragraphs_json AS paragraphs, 'news' AS "contentKind", author, source_name AS "sourceName", published_at::text AS "publishedAt"
+       FROM news_articles WHERE id=$1 AND status='published'`, [target.id],
+    );
+    return result.rows[0] ?? null;
+  }
   const result = await db.query<ArticleChatContext>(
     `SELECT p.title || ' · ' || ps.title AS title, ps.paragraphs_json AS paragraphs, ps.instructions,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('prompt', q.prompt, 'options', q.options_json) ORDER BY q.position)

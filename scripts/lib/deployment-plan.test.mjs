@@ -12,8 +12,7 @@ const release = makeRelease('ghcr.io/example/project', commit, { api: image('api
 
 test('release artifacts require the exact registry, service and digest and reject shell input', () => {
   assert.deepEqual(parseRelease(serializeRelease(release)), release);
-  const legacy = `${serializeRelease(release)}CET_NEWS_IMAGE=${release.CET_WORKER_IMAGE}\n`;
-  assert.equal(parseRelease(legacy).CET_NEWS_IMAGE, release.CET_WORKER_IMAGE);
+  assert.equal(release.CET_NEWS_IMAGE, release.CET_WORKER_IMAGE);
   for (const invalid of [image('api','a')+';echo bad', 'other/image:latest', image('web','a')]) {
     assert.throws(() => makeRelease('ghcr.io/example/project', commit, { api: invalid, worker: image('worker','b'), web: image('web','c') }));
   }
@@ -21,25 +20,25 @@ test('release artifacts require the exact registry, service and digest and rejec
   assert.throws(() => parseRelease(serializeRelease(release)+`CET_RELEASE_COMMIT=${commit}\n`));
 });
 
-test('frontend changes leave API and Worker running; identical images require no restart', () => {
+test('frontend changes leave API and both background services running; identical images require no restart', () => {
   const next = { ...release, CET_WEB_IMAGE: image('web','d') };
   assert.deepEqual(planDeployment(release, next, ['apps/web/src/pages/index.astro']), { migrate:false, resetJobs:false, stop:[], start:['web'] });
   assert.deepEqual(planDeployment(release, release, ['docs/CI_CD.md']), { migrate:false, resetJobs:false, stop:[], start:[] });
 });
 
-test('worker changes stop the producer before job recovery; migrations and first deployments update backends', () => {
-  const next = { ...release, CET_WORKER_IMAGE:image('worker','e') };
-  assert.deepEqual(planDeployment(release,next,['apps/worker/src/worker.ts']), { migrate:false, resetJobs:true, stop:['worker'], start:['worker'] });
+test('worker changes stop both producers before job recovery; migrations and first deployments update backends', () => {
+  const next = { ...release, CET_WORKER_IMAGE:image('worker','e'), CET_NEWS_IMAGE:image('worker','e') };
+  assert.deepEqual(planDeployment(release,next,['apps/worker/src/worker.ts']), { migrate:false, resetJobs:true, stop:['worker','news'], start:['worker','news'] });
   for (const path of ['db/migrations/027_new.sql','data/papers/new.json','scripts/generate-paper-seed.mjs']) {
     const plan = planDeployment(release,release,[path]);
-    assert.equal(plan.migrate,true); assert.equal(plan.resetJobs,true); assert.deepEqual(plan.stop,['api','worker']);
+    assert.equal(plan.migrate,true); assert.equal(plan.resetJobs,true); assert.deepEqual(plan.stop,['api','worker','news']);
   }
   assert.equal(planDeployment(null,release,[]).migrate,true);
 });
 
 test('database environment and Compose changes restart backends even with identical images', () => {
   for (const path of ['docker-compose.external-db.yml', 'docker-compose.yml', 'scripts/database-config.mjs', 'scripts/lib/database-config.mjs']) {
-    assert.deepEqual(planDeployment(release,release,[path]), { migrate:false, resetJobs:true, stop:['api','worker'], start:['api','worker'] });
+    assert.deepEqual(planDeployment(release,release,[path]), { migrate:false, resetJobs:true, stop:['api','worker','news'], start:['api','worker','news'] });
   }
 });
 
@@ -77,26 +76,26 @@ test('real deployment script updates only Web without building, stopping backend
 
 test('an image update failure restores the previous release and preserves the failure status', t => {
   const f=fixture(t,{failUpdate:true}); const applied=f.run('apply'); assert.equal(applied.status,42,applied.stderr);
-  assert(f.calls().some(args=>args.includes('up')&&args.slice(-3).join(' ')==='api worker web'));
+  assert(f.calls().some(args=>args.includes('up')&&args.slice(-4).join(' ')==='api worker news web'));
   assert.deepEqual(parseRelease(readFileSync(join(f.root,'.deployment/current.env'),'utf8')),f.previous);
 });
 
 test('failed health checks restore the previous image manifest instead of marking a release successful', t => {
   const f=fixture(t,{failHealth:true}); assert.equal(f.run('apply').status,0);
   const verified=f.run('verify'); assert.notEqual(verified.status,0);
-  assert(f.calls().some(args=>args.includes('up')&&args.slice(-3).join(' ')==='api worker web'));
+  assert(f.calls().some(args=>args.includes('up')&&args.slice(-4).join(' ')==='api worker news web'));
   assert.deepEqual(parseRelease(readFileSync(join(f.root,'.deployment/current.env'),'utf8')),f.previous);
 });
 
 
-test('real worker deployment stops the producer before resetting jobs and leaves the API running', t => {
+test('real worker deployment stops both producers before resetting jobs and leaves the API running', t => {
   const f=fixture(t);
-  writeFileSync(join(f.root,`.deployment/${commit}.env`),serializeRelease({...f.previous,CET_RELEASE_COMMIT:commit,CET_WORKER_IMAGE:image('worker','e')}));
-  writeFileSync(join(f.root,`.deployment/${commit}.plan`),'migrate=0\nreset_jobs=1\nstop_services="worker"\nstart_services="worker"\n');
+  writeFileSync(join(f.root,`.deployment/${commit}.env`),serializeRelease({...f.previous,CET_RELEASE_COMMIT:commit,CET_WORKER_IMAGE:image('worker','e'),CET_NEWS_IMAGE:image('worker','e')}));
+  writeFileSync(join(f.root,`.deployment/${commit}.plan`),'migrate=0\nreset_jobs=1\nstop_services="worker news"\nstart_services="worker news"\n');
   const result=f.run('apply'); assert.equal(result.status,0,result.stderr);
   const calls=f.calls(), stop=calls.findIndex(args=>args.includes('stop')), reset=calls.findIndex(args=>args.includes('psql'));
-  assert(stop>=0 && reset>stop); assert.deepEqual(calls[stop].slice(-1),['worker']);
-  assert(calls.some(args=>args.includes('up')&&args.at(-1)==='worker'));
+  assert(stop>=0 && reset>stop); assert.deepEqual(calls[stop].slice(-2),['worker','news']);
+  assert(calls.some(args=>args.includes('up')&&args.slice(-2).join(' ')==='worker news'));
   assert(calls.every(args=>!args.includes('build') && !(args.includes('stop')&&args.includes('api'))));
 });
 
@@ -116,7 +115,7 @@ test('a cache-only deployment keeps the previous distinct release available for 
 test('external deployments recover jobs through a temporary client and stop local PostgreSQL after verification', t => {
   const f=fixture(t);
   writeFileSync(join(f.root,'.env'),'CET_DATABASE_MODE=external\nDATABASE_URL=postgresql://reader:private-password@db.example/cet_reading?sslmode=verify-full\n');
-  writeFileSync(join(f.root,`.deployment/${commit}.plan`),'migrate=0\nreset_jobs=1\nstop_services="api worker"\nstart_services="api worker"\n');
+  writeFileSync(join(f.root,`.deployment/${commit}.plan`),'migrate=0\nreset_jobs=1\nstop_services="api worker news"\nstart_services="api worker news"\n');
   const applied=f.run('apply'); assert.equal(applied.status,0,applied.stderr);
   const before=f.calls();
   assert(before.every(args=>!(args.includes('up')&&args.at(-1)==='postgres')));

@@ -44,7 +44,7 @@ function database(sizes = [0, 0, 0]) {
       if (stream !== -1) {
         state.scans[stream]++;
         if (state.fail) throw new Error('scan unavailable');
-        const after = stream === 0 ? (params.length > 1 ? params[2] : -1) : (params[0] ? Number(params[0].slice(1)) : -1);
+        const after = stream === 0 ? (params.length > 1 ? params[5] : -1) : (params[0] ? Number(params[0].slice(1)) : -1);
         state.cursors[stream].push(after);
         const end = Math.min(state.sizes[stream], after + 1 + params.at(-1));
         return { rows: Array.from({ length: Math.max(0, end - after - 1) }, (_, i) => [sentence, text, question][stream](after + 1 + i)) };

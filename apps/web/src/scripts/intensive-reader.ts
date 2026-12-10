@@ -1,5 +1,5 @@
 import { hasWordTokens, tokenize } from '@cet-reading/contracts/tokens';
-import type { QuestionAnalysis, SentenceAnalysis } from '@cet-reading/contracts';
+import type { NewsSentenceAnalysis, QuestionAnalysis, SentenceAnalysis } from '@cet-reading/contracts';
 import { createSectionNavigation } from './section-navigation';
 import { analysisErrorMessage } from '@cet-reading/contracts/analysis-jobs';
 import type { SectionReference } from '@cet-reading/contracts/exam';
@@ -36,7 +36,7 @@ type StudyPaper = {
 };
 type Selection = { sentence: StudySentence; element: HTMLElement; wordIndex: number | null };
 type AnalysisTab = 'translation' | 'structure' | 'pattern' | 'vocabulary';
-type AnalysisResult = SentenceAnalysis;
+type AnalysisResult = SentenceAnalysis | NewsSentenceAnalysis;
 type AnalysisRequest = { promise: Promise<AnalysisResult>; regenerating: boolean; controller: AbortController };
 const isFullAnalysis = (value: AnalysisResult): value is SentenceAnalysis => 'grammar' in value;
 type QuestionTextReference = { questionId: string; textKey: string };
@@ -93,7 +93,10 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
   let lastShortcutTime = 0;
   let disposeChat: (() => void) | undefined;
   let splitParagraph: { original: HTMLParagraphElement; continuation: HTMLParagraphElement | null } | null = null;
-  const analysisTabs: [AnalysisTab, string][] = [['translation', '翻译'], ['structure', '结构'], ['pattern', '句型'], ['vocabulary', '词汇']];
+  const newsMode = paper.content_kind === 'news';
+  const analysisTabs: [AnalysisTab, string][] = newsMode
+    ? [['translation', '翻译'], ['vocabulary', '词组/词汇']]
+    : [['translation', '翻译'], ['structure', '结构'], ['pattern', '句型'], ['vocabulary', '词汇']];
   const { navigation, selectSection } = createSectionNavigation(paper.sections, showSection, '精读章节', paper.exam_level);
   const layout = element('div', 'intensive-layout');
   const documentColumn = element('div', 'reading-document');
@@ -350,7 +353,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
         if (controller.signal.aborted || !Array.isArray(response.analyses)) return;
         for (const entry of response.analyses) {
           const sentence = paper.sentences.find(item => item.id === entry.sentenceId && item.sectionId === section.id && item.source === entry.source);
-          if (!sentence || !entry.result?.tokens || !isFullAnalysis(entry.result)) continue;
+          if (!sentence || !entry.result?.tokens || (!newsMode && !isFullAnalysis(entry.result)) || (newsMode && !entry.result?.vocabulary)) continue;
           const key = cacheKey(sentence);
           // A delayed prefetch must not replace a newly generated result.
           if (!completed.has(key) && !requests.has(key)) completed.set(key, entry.result);
@@ -428,7 +431,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
         response = job.result ? { status: 'ready', result: job.result } : await jsonRequest(path, 'POST', signal);
       }
     }
-    if (!response.result?.tokens || !isFullAnalysis(response.result)) throw new AnalysisFailure(analysisErrorMessage('invalid_result'));
+    if (!response.result?.tokens || (!newsMode && !isFullAnalysis(response.result)) || (newsMode && !response.result?.vocabulary)) throw new AnalysisFailure(analysisErrorMessage('invalid_result'));
     completed.set(cacheKey(sentence), response.result);
     return response.result;
   }
@@ -786,7 +789,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
         }
         body.append(list);
       }
-    } else if (isFullAnalysis(analysis)) {
+    } else if (!newsMode && isFullAnalysis(analysis)) {
       body.append(element('p', 'grammar-summary', [analysis.grammar.sentenceType, analysis.grammar.tense, analysis.grammar.voice].filter(Boolean).join(' · ')));
       const structure = element('div', 'grammar-structure');
       for (const range of [...(analysis.grammar.components ?? []), ...(analysis.grammar.clauses ?? [])]) {
@@ -872,7 +875,9 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     appendSectionImages(block, section);
     renderStudyQuestions(section, block);
     if (['reading', 'matching', 'cloze', 'translation'].includes(section.kind) && section.paragraphs.some(text => text.trim())) {
-      const chat = createArticleChat(apiBase, { kind: 'paper', id: paper.id, sectionId: section.id }, section.title);
+      const chat = createArticleChat(apiBase, paper.content_kind === 'news'
+        ? { kind: 'news', id: paper.id }
+        : { kind: 'paper', id: paper.id, sectionId: section.id }, section.title);
       block.append(chat.element);
       disposeChat = chat.dispose;
     }
@@ -1019,4 +1024,5 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     // Regeneration can finish and update its cache while the user changes modes/papers.
     for (const request of ownedRequests) if (!request.regenerating) request.controller.abort();
   };
+
 }

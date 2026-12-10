@@ -1,7 +1,7 @@
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS reading_progress (
-  board TEXT PRIMARY KEY CHECK (board IN ('cet4', 'cet6', 'postgraduate')),
+  board TEXT PRIMARY KEY CHECK (board IN ('cet4', 'cet6', 'postgraduate', 'news')),
   item_id TEXT NOT NULL,
   mode TEXT NOT NULL CHECK (mode IN ('intensive', 'practice')),
   section_id TEXT,
