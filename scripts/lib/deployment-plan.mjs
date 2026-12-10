@@ -3,7 +3,9 @@ const keyFor = name => `CET_${name.toUpperCase()}_IMAGE`;
 export function parseRelease(text, { local = false } = {}) {
   const release = {};
   for (const line of text.trim().split('\n')) {
-    const match = /^(CET_(?:API|WORKER|WEB)_IMAGE|CET_RELEASE_COMMIT)=(\S+)$/.exec(line);
+    // Existing servers may still have a release manifest from before News was removed.
+    // Accept that extra image while producing new manifests without it.
+    const match = /^(CET_(?:API|WORKER|WEB|NEWS)_IMAGE|CET_RELEASE_COMMIT)=(\S+)$/.exec(line);
     if (!match || Object.hasOwn(release, match[1])) throw new Error('Invalid release manifest');
     release[match[1]] = match[2];
   }

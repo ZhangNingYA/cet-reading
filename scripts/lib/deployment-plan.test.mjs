@@ -12,6 +12,8 @@ const release = makeRelease('ghcr.io/example/project', commit, { api: image('api
 
 test('release artifacts require the exact registry, service and digest and reject shell input', () => {
   assert.deepEqual(parseRelease(serializeRelease(release)), release);
+  const legacy = `${serializeRelease(release)}CET_NEWS_IMAGE=${release.CET_WORKER_IMAGE}\n`;
+  assert.equal(parseRelease(legacy).CET_NEWS_IMAGE, release.CET_WORKER_IMAGE);
   for (const invalid of [image('api','a')+';echo bad', 'other/image:latest', image('web','a')]) {
     assert.throws(() => makeRelease('ghcr.io/example/project', commit, { api: invalid, worker: image('worker','b'), web: image('web','c') }));
   }
