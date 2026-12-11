@@ -103,7 +103,7 @@ export async function loadCandidates(cutoff: Date) {
   return { candidates: candidates.sort((a,b) => b.source.priority - a.source.priority || b.publishedAt.localeCompare(a.publishedAt)), failures };
 }
 
-export async function readArticle(candidate: Candidate): Promise<Article> {
+export async function readArticle(candidate: Candidate, minimumWordCount = 350): Promise<Article> {
   const page = await fetchText(candidate.url, candidate.source.hosts || [candidate.source.host]);
   const $ = load(page);
   if (candidate.source.articleLicenseText && !clean($.text()).includes(candidate.source.articleLicenseText)) throw new Error('Article-specific CC BY permission is missing');
@@ -137,7 +137,7 @@ export async function readArticle(candidate: Candidate): Promise<Article> {
   if (pagePublishedAt && Math.abs(Date.parse(pagePublishedAt)-Date.parse(candidate.publishedAt)) > 86400000) throw new Error('Origin and feed publication dates disagree');
   const author = candidate.author;
   const wordCount = paragraphs.join(' ').match(/[A-Za-z]+(?:['’\-][A-Za-z]+)*/g)?.length ?? 0;
-  if (wordCount < 350 || wordCount > 3500) throw new Error(`Unsuitable article length: ${wordCount}`);
+  if (wordCount < minimumWordCount || wordCount > 3500) throw new Error(`Unsuitable article length: ${wordCount}`);
   return { ...candidate, author, paragraphs, wordCount, contentHash: digest(paragraphs.join('\n\n')), fetchedAt: new Date().toISOString(), pagePublishedAt };
 }
 

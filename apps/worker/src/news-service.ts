@@ -21,10 +21,12 @@ async function backfillRecentNews() {
       if (slot <= now) slots.push(slot);
     }
   }
-  for (const slot of slots) {
-    if (stopping) return;
-    try { await runBatch(slot, true, now); }
-    catch (error) { console.error(`Historical News backfill failed for ${slot.toISOString()}: ${error instanceof Error ? error.message : String(error)}`); }
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (const slot of slots) {
+      if (stopping) return;
+      try { await runBatch(slot, true, now); }
+      catch (error) { console.error(`Historical News backfill failed for ${slot.toISOString()}: ${error instanceof Error ? error.message : String(error)}`); }
+    }
   }
 }
 
@@ -54,7 +56,8 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
       const urls = new Set(allUrls.rows.map(item => item.source_url)); const hashes = new Set(allUrls.rows.map(item => item.content_hash));
       const fresh = candidates.filter(item => !urls.has(item.url));
       if (!fresh.length) throw new Error('No fresh licensed candidates: ' + failures.join('; '));
-      const result = await selectNews(config, news.model, news.maxRounds, fresh, selectionCutoff, recent.rows, { total: remaining });
+      const minimumArticleWords = selectionCutoff.getTime() === slot.getTime() ? 350 : 250;
+      const result = await selectNews(config, news.model, news.maxRounds, fresh, selectionCutoff, recent.rows, { total: remaining }, minimumArticleWords);
       const checked = validateNewsPicks(result.selection, result.articles, result.evidence, selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())));
       const chosen = checked.chosen.filter(item => !hashes.has(item.article.contentHash)).slice(0,remaining);
       const total = chosen.length+existing.rows.length;

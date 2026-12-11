@@ -36,7 +36,7 @@ export function validateNewsPicks(selection: NewsSelection, articles: Map<string
   return { chosen, rejected };
 }
 
-export async function selectNews(config: RuntimeConfig, model: string, maxRounds: number, candidates: Candidate[], cutoff: Date, recentArticles: object[], remainingSlots = { total: NEWS_ARTICLES_PER_SLOT }) {
+export async function selectNews(config: RuntimeConfig, model: string, maxRounds: number, candidates: Candidate[], cutoff: Date, recentArticles: object[], remainingSlots = { total: NEWS_ARTICLES_PER_SLOT }, minimumArticleWords = 350) {
   const articles = new Map<string, Article>(); const evidence = new Map<string, Evidence>();
   const audit: object[] = [];
   const messages: any[] = [{ role: 'system', content: NEWS_SELECTOR_PROMPT }, { role: 'user', content: JSON.stringify({ cutoff: cutoff.toISOString(), timezone: 'Asia/Shanghai', remainingSlots, recentArticles, candidates: candidates.map(({ feedHtml, ...item }) => item) }) }];
@@ -62,7 +62,7 @@ export async function selectNews(config: RuntimeConfig, model: string, maxRounds
       if (call.function.name === 'read_article') {
         const candidate = candidates.find(item => item.id === args.candidateId);
         if (!candidate) throw new Error('Unknown candidate');
-        const article = articles.get(candidate.id) || await readArticle(candidate); articles.set(candidate.id, article);
+        const article = articles.get(candidate.id) || await readArticle(candidate, minimumArticleWords); articles.set(candidate.id, article);
         const { feedHtml, ...plain } = article; return plain;
       }
       if (call.function.name === 'search_news' && typeof args.query === 'string' && args.query.length >= 3) {
