@@ -80,12 +80,13 @@ export const SentenceAnalysisSchema = z.object({
 // and sentence-pattern explanations.
 export const NewsAIAnalysisSchema = z.object({
   translation: z.string().min(1),
+  words: z.array(AIWordSchema).min(1),
   vocabulary: z.array(VocabularyItemSchema).max(6),
 }).strict();
 
 export const NewsSentenceAnalysisSchema = z.object({
   translation: z.string().min(1),
-  tokens: z.array(BaseTokenSchema).min(1),
+  tokens: z.array(TokenSchema).min(1),
   vocabulary: z.array(VocabularyItemSchema).max(6),
 }).strict();
 
@@ -243,7 +244,21 @@ export function validateAnalysis(source: string, value: unknown): SentenceAnalys
 
 export function buildNewsAnalysis(source: string, raw: unknown): NewsSentenceAnalysis {
   const ai = NewsAIAnalysisSchema.parse(raw);
-  const tokens = tokenize(source);
+  const baseTokens = tokenize(source);
+  const expectedWordIndexes = baseTokens.filter((token) => token.kind === 'word').map((token) => token.index);
+  const receivedWordIndexes = ai.words.map((word) => word.index);
+  if (new Set(receivedWordIndexes).size !== expectedWordIndexes.length ||
+      expectedWordIndexes.some((index) => !receivedWordIndexes.includes(index)) ||
+      receivedWordIndexes.some((index) => !expectedWordIndexes.includes(index))) {
+    throw new Error(`AI word explanations do not match source word tokens: expected indexes [${expectedWordIndexes.join(', ')}], received [${receivedWordIndexes.join(', ')}]`);
+  }
+  const words = new Map(ai.words.map((word) => [word.index, word]));
+  const tokens = baseTokens.map((token) => {
+    if (token.kind === 'punctuation') return token;
+    const word = words.get(token.index);
+    if (!word) throw new Error(`AI did not explain word token ${token.index}`);
+    return { ...token, lemma: word.lemma, pos: word.pos, contextMeaning: word.contextMeaning };
+  });
   ensureChineseTranslation(ai.translation, source);
   ensureVocabularyRanges(tokens, ai.vocabulary);
   return NewsSentenceAnalysisSchema.parse({

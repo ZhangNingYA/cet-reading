@@ -210,11 +210,11 @@ app.get<{ Params: { id: string }; Querystring: { mode?: string } }>('/api/news/:
   return { analyses: await getSectionCachedAnalyses(request.params.id, `${request.params.id}-body`, true) };
 });
 
-// The public library only needs paper metadata. Progress requires several
-// full-database aggregation queries and belongs on the admin progress page.
-app.get('/api/papers', async (_request, reply) => {
-  reply.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
-  return { papers: await listPapers(false) };
+// Keep the default paper list lightweight. The catalogue opts into progress
+// counts when it needs to display them.
+app.get<{ Querystring: { progress?: string } }>('/api/papers', async (request, reply) => {
+  reply.header('Cache-Control', request.query.progress === 'true' ? 'no-store' : 'public, max-age=60, stale-while-revalidate=300');
+  return { papers: await listPapers(request.query.progress === 'true') };
 });
 
 app.get<{ Params: { board: string } }>('/api/reading-progress/:board', async (request, reply) => {

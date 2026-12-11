@@ -44,9 +44,10 @@ function buildPrompt(job: AnalysisInput, promptOverride = '') {
   const wordTokenCount = tokenSkeleton.filter(token => token.kind === 'word').length;
   if (job.context_json.contentKind === 'news') {
     return JSON.stringify({
-      task: '做官方技术文档的英语逐句精读。只提供自然准确的翻译，以及当前句子真正值得学习的单词、词组和搭配。',
+      task: '做英语新闻逐句精读。提供自然准确的翻译，并为句中每一个英文单词提供当前语境中的词义，另外提取真正值得学习的单词、词组和搭配。',
       output: {
         translation: '中文自然翻译，不能重复英文原句，不能包含错误提示',
+        words: [{ index: 0, lemma: '原形', pos: '词性', contextMeaning: '当前语境含义' }],
         vocabulary: [{
           kind: 'word', expression: '原文重点单词', meaning: '当前语境中的中文含义',
           usage: '一句简短的中文用法说明', ranges: [{ tokenStart: 0, tokenEnd: 1 }],
@@ -56,7 +57,7 @@ function buildPrompt(job: AnalysisInput, promptOverride = '') {
         }],
       },
       rules: [
-        '只返回 translation 和 vocabulary 两个字段，不要返回 grammar、pattern、structure、words、keyPoints 或其他字段。',
+        `words 必须恰好有 ${wordTokenCount} 项，覆盖 tokenSkeleton 中每一个 word token，各 index 只能出现一次；不要解释标点。`,
         'translation 必须是结合上下文的中文，不要复述英文原句。',
         'tokenStart 包含，tokenEnd 不包含；范围必须在 tokenSkeleton 内，按原文顺序排列且不重叠。',
         'kind=word 必须覆盖恰好一个英文 word token，kind=phrase 必须覆盖至少两个英文 word token；只收录本句真正值得学的内容，最多 6 项，没有重点时返回 []。',
@@ -350,7 +351,7 @@ export async function generateAnalysis(job: AnalysisInput, config: AIConfig): Pr
   const timeout = setTimeout(() => controller.abort(), config.requestTimeoutMs);
   const messages = [
     { role: 'system', content: job.context_json.contentKind === 'news'
-      ? `你是技术文档英语精读老师。只解释翻译和词组/词汇，不分析语法、句型或结构。只返回符合要求的 JSON。${config.promptOverride?.trim() ? `\n管理员补充要求：${config.promptOverride.trim()}` : ''}`
+      ? `你是英语新闻精读老师。翻译每句新闻，并解释句中每个英文单词在当前语境中的含义，同时提取重点词组。只返回符合要求的 JSON。${config.promptOverride?.trim() ? `\n管理员补充要求：${config.promptOverride.trim()}` : ''}`
       : `你是英语四六级精读老师。结合具体原文解释语法，不使用空泛的占位说明。只返回符合要求的 JSON。${config.promptOverride?.trim() ? `\n管理员补充要求：${config.promptOverride.trim()}` : ''}` },
     { role: 'user', content: buildPrompt(job, config.promptOverride) },
   ];
@@ -376,7 +377,7 @@ export async function generateAnalysis(job: AnalysisInput, config: AIConfig): Pr
         messages.push({
           role: 'user',
           content: job.context_json.contentKind === 'news'
-            ? `上一份回答未通过校验（${reason}）。请重新生成只包含 translation 和 vocabulary 的完整 JSON，不要引用上一份回答。不要添加 grammar、pattern、structure、words 或 keyPoints；translation 用简洁自然中文；vocabulary 的 word 只能覆盖一个英文单词，phrase 至少覆盖两个英文单词，ranges 必须按原文顺序且不重叠；只返回 JSON。`
+            ? `上一份回答未通过校验（${reason}）。请重新生成包含 translation、words 和 vocabulary 的完整 JSON，不要引用上一份回答。words 必须逐一覆盖每个英文 word token，index 不能重复或遗漏；translation 用简洁自然中文；vocabulary 的 word 只能覆盖一个英文单词，phrase 至少覆盖两个英文单词，ranges 必须按原文顺序且不重叠；只返回 JSON。`
             : `上一份回答未通过校验（${reason}）。请重新生成一份更紧凑的完整 JSON，不要引用上一份回答。grammar.clauses 和 grammar.components 都不得为空；每个 word token 必须各有一项 words；所有 grammar 范围都必须满足 0 <= tokenStart < tokenEnd <= tokenSkeleton.length，并且范围内至少包含一个实际英文单词，不能只覆盖标点；vocabulary 的 word 只能覆盖一个英文单词，phrase 至少覆盖两个英文单词，ranges 必须按原文顺序且不重叠；解释使用简短中文，禁止占位说明。`,
         });
       }

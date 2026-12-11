@@ -5,6 +5,7 @@ import { appendMaterialText, appendSectionImages } from './section-material';
 import { createReadingProgressStore } from './reading-progress';
 import { createReaderToolbar } from './reader-toolbar';
 import { createArticleChat } from './article-chat';
+import { paperProgressEntries } from './analysis-progress';
 
 const library = document.querySelector('#library');
 const apiBase = library.dataset.apiBase;
@@ -54,6 +55,7 @@ function savePosition(paper, mode, sectionId, sentenceId) {
   });
 }
 function paperEdition(paper) { return (paper.variant || `第 ${paper.set_no} 套`).replace(/^第\s*(\d+)\s*套$/, '第 $1 套'); }
+function analysisProgress(paper) { return paperProgressEntries(paper); }
 function renderResumeCard() {
   if (!resumeCard) return;
   const position = readPosition();
@@ -147,9 +149,18 @@ function showPapers() {
     const edition = document.createElement('span'); edition.className = 'paper-edition'; edition.setAttribute('aria-hidden', 'true'); edition.textContent = paperEdition(paper);
     heading.append(fullTitle, edition); copy.append(heading); item.append(copy);
     const typeLabel = paper.content_state === 'external' ? '原站资料' : paper.is_demo ? '本地演示' : paper.content_kind === 'original' ? '原创练习' : '';
-    if (typeLabel) {
+    const progressEntries = analysisProgress(paper);
+    if (typeLabel || progressEntries.length) {
       const bottom = document.createElement('div'); bottom.className = 'paper-row-meta';
-      const type = document.createElement('span'); type.className = 'paper-type'; type.textContent = typeLabel; bottom.append(type); copy.append(bottom);
+      if (typeLabel) {
+        const type = document.createElement('span'); type.className = 'paper-type'; type.textContent = typeLabel; bottom.append(type);
+      }
+      if (progressEntries.length) {
+        const progress = document.createElement('span'); progress.className = 'paper-analysis-progress'; progress.title = progressEntries.join(' · ');
+        progressEntries.forEach(entry => progress.append(Object.assign(document.createElement('span'), { textContent: entry })));
+        bottom.append(progress);
+      }
+      copy.append(bottom);
     }
     const arrow = document.createElement('span'); arrow.className = 'paper-card-arrow'; arrow.setAttribute('aria-hidden', 'true'); arrow.textContent = paper.content_state === 'external' ? '↗' : '→';
     item.append(arrow); target.append(item);
@@ -305,7 +316,7 @@ async function loadPapers() {
       ? fetch(`${apiBase}/api/papers/${encodeURIComponent(directId)}`).then(response => response.ok ? response.json() : null).catch(() => null)
       : Promise.resolve(null);
     const [catalogResponse, directPaper] = await Promise.all([
-      fetch(`${apiBase}/api/papers`),
+      fetch(`${apiBase}/api/papers?progress=true`),
       directRequest,
       progressStore.load(),
     ]);
@@ -327,6 +338,23 @@ async function loadPapers() {
 }
 modeButtons.forEach((button) => button.addEventListener('click', () => { if (activePaper) openPaper(allPapers.find((paper) => paper.id === activePaper.id), button.dataset.readerMode); }));
 retryPapers.addEventListener('click', loadPapers);
+async function refreshPaperProgress() {
+  if (document.visibilityState === 'hidden') return;
+  try {
+    const response = await fetch(`${apiBase}/api/papers?progress=true`, { signal: AbortSignal.timeout(15_000) });
+    if (!response.ok) return;
+    const fresh = (await response.json()).papers ?? [];
+    const updates = new Map(fresh.map((paper) => [paper.id, paper]));
+    allPapers = allPapers.map((paper) => updates.get(paper.id) ?? paper);
+    if (!library.hidden) showPapers();
+    if (activePaper) {
+      const summary = updates.get(activePaper.id);
+      if (summary) readerStatus.textContent = analysisProgress(summary).join(' · ');
+    }
+  } catch {
+    // Progress is supplementary. Keep the current catalogue when polling fails.
+  }
+}
 function closeReader(writeHistory = true) {
   ++viewRequest; disposeIntensive?.(); disposeIntensive = null;
   reader.hidden = true; library.hidden = false;
@@ -343,3 +371,4 @@ window.addEventListener('popstate', () => {
   else closeReader(false);
 });
 search.addEventListener('input', showPapers); loadPapers();
+setInterval(() => { void refreshPaperProgress(); }, 10_000);

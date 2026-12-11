@@ -57,7 +57,13 @@ function demoNewsRaw(source: string) {
   const tokens = tokenize(source);
   const words = tokens.filter((token) => token.kind === 'word');
   return {
-    translation: '当前为演示模式，接入真实 AI 后会生成技术文档的自然中文翻译。',
+    translation: '当前为演示模式，接入真实 AI 后会生成新闻句子的自然中文翻译。',
+    words: words.map((word) => ({
+      index: word.index,
+      lemma: word.text.toLowerCase(),
+      pos: '词汇',
+      contextMeaning: '演示语境释义',
+    })),
     vocabulary: words.length >= 2 ? [{
       kind: 'phrase' as const,
       expression: `${words[0]!.text} ${words[1]!.text}`,

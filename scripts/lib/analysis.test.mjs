@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildAnalysis, hasWordTokens, validateAnalysis } from '@cet-reading/contracts';
+import { buildAnalysis, buildNewsAnalysis, hasWordTokens, tokenize, validateAnalysis, validateNewsAnalysis } from '@cet-reading/contracts';
 import { readConfig } from '@cet-reading/contracts/config';
 import { source, tokens, raw } from './fixtures/analysis.mjs';
 const word = {
@@ -29,6 +29,18 @@ test('supports both selected words and discontinuous collocations tied to source
   const analysis = buildAnalysis(source, raw([word, phrase]));
   assert.deepEqual(analysis.vocabulary, [word, phrase]);
   assert.deepEqual(validateAnalysis(source, analysis), analysis);
+});
+
+test('news analysis annotates every word for click-to-meaning lookup', () => {
+  const newsSource = 'AI changes jobs quickly.';
+  const words = tokenize(newsSource).filter(token => token.kind === 'word');
+  const analysis = buildNewsAnalysis(newsSource, {
+    translation: '人工智能快速改变工作岗位。',
+    words: words.map(word => ({ index: word.index, lemma: word.text.toLowerCase(), pos: '词汇', contextMeaning: `${word.text} 的语境释义` })),
+    vocabulary: [],
+  });
+  assert.equal(analysis.tokens.filter(token => token.kind === 'word').every(token => token.contextMeaning), true);
+  assert.deepEqual(validateNewsAnalysis(newsSource, analysis), analysis);
 });
 
 test('accepts no key vocabulary and reads old cached analyses without the new field', () => {
