@@ -89,6 +89,7 @@ button.admin-progress-cell:disabled { cursor: wait; opacity: .6; }
 .admin-progress-cell.is-complete .admin-progress-track i { background: var(--accent); }
 .admin-progress-cell.is-complete .admin-progress-ratio { color: var(--accent-deep); }
 .admin-progress-cell.is-empty { color: var(--quiet); }
+.admin-news-meta, .admin-news-note { margin: 5px 0 0; color: var(--muted); font-size: var(--text-caption); line-height: 1.6; }
 .admin-pagination { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 16px; color: var(--muted); font-size: var(--text-caption); }
 @media (max-width: 700px) {
   .admin-section { padding-block: 24px 48px; }

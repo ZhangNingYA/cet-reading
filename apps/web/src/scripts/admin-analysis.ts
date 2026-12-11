@@ -1,7 +1,7 @@
 import { createAdminRequestDetail } from './admin-request-detail';
 type JobType = 'sentence' | 'text' | 'question';
 type JobStatus = 'active' | 'failed' | 'succeeded';
-type Board = 'CET4' | 'CET6' | 'POSTGRAD';
+type Board = 'CET4' | 'CET6' | 'POSTGRAD' | 'NEWS';
 type CatalogFilter = 'all' | 'unfinished' | 'completed' | 'queued';
 type Settings = { workerConcurrency: number; queueCapacity: number; backfillPaused: boolean };
 type Progress = { total: number; cached: number; pending: number; running: number; failed: number };
@@ -26,6 +26,12 @@ type Paper = {
   analysis_text_total?: number; analysis_text_cached?: number;
   analysis_solving_total?: number; analysis_solving_cached?: number;
 };
+type NewsArticle = {
+  id: string; title: string; author: string; source_name: string; source_url: string;
+  batch_at: string; selection_kind: string; selection_reason: string;
+  analysis_total?: number; analysis_cached?: number;
+  editorial: { edited: boolean; note: string };
+};
 const root = document.getElementById('admin-analysis') as HTMLElement;
 const apiBase = root.dataset.apiBase || '';
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -37,7 +43,7 @@ const search = el<HTMLInputElement>('admin-paper-search');
 let selectedBoard: Board = 'CET4';
 let catalogFilter: CatalogFilter = 'all';
 const boardViews = new Map<Board, { query: string; page: number; filter: CatalogFilter }>();
-const boardNames: Record<Board, string> = { CET4: '四级', CET6: '六级', POSTGRAD: '考研' };
+const boardNames: Record<Board, string> = { CET4: '四级', CET6: '六级', POSTGRAD: '考研', NEWS: '新闻' };
 const tabs = [el<HTMLButtonElement>('admin-requests-tab'), el<HTMLButtonElement>('admin-progress-tab')];
 const typeLabels: Record<JobType, string> = { sentence: '文章精读', text: '题面精读', question: '做题精读' };
 const stateLabels: Record<string, string> = { pending: '排队中', running: '生成中', succeeded: '已完成', failed: '失败' };
@@ -50,9 +56,11 @@ let papersLoading = false;
 let settingsSaving = false;
 let settingsRevision = 0;
 let papersLoaded = false;
+let newsLoaded = false;
 let retrying = false;
 let clearing = false;
 let papers: Paper[] = [];
+let newsArticles: NewsArticle[] = [];
 let jobPage = 0;
 let jobHasMore = false;
 let jobRows: Job[] = [];
@@ -259,7 +267,42 @@ function sectionRows(paperId: string) {
   const sections = sectionsByPaper.get(paperId);
   return `<div class="admin-paper-sections">${sections ? sections.map(section => `<div class="admin-part-row"><span class="admin-part-name">${esc(section.title)}</span>${(['sentence','text','question'] as JobType[]).map(type => progressCell(typeLabels[type], section.progress[type].total, section.progress[type].cached, { paperId, sectionId: section.id, type })).join('')}</div>`).join('') || '<p class="admin-empty">没有可生成的部分</p>' : '<p class="admin-empty">正在读取各部分进度…</p>'}</div>`;
 }
+function renderNews() {
+  const query = search.value.trim().toLowerCase();
+  const matching = newsArticles.filter(article => !query || `${article.title} ${article.source_name} ${article.author}`.toLowerCase().includes(query));
+  const completed = (article: NewsArticle) => Number(article.analysis_cached ?? 0) >= Number(article.analysis_total ?? 0);
+  const unfinished = (article: NewsArticle) => !completed(article);
+  root.querySelectorAll<HTMLButtonElement>('[data-catalog-filter]').forEach(button => {
+    const filter = button.dataset.catalogFilter as CatalogFilter;
+    const count = filter === 'all' ? matching.length : filter === 'unfinished' ? matching.filter(unfinished).length : filter === 'completed' ? matching.filter(completed).length : 0;
+    button.setAttribute('aria-pressed', String(filter === catalogFilter));
+    button.querySelector('[data-catalog-count]')!.textContent = String(count);
+  });
+  const filtering = Boolean(query) || catalogFilter !== 'all';
+  el('admin-catalog-reset').hidden = !filtering;
+  const visible = matching.filter(article => catalogFilter === 'all' || (catalogFilter === 'unfinished' && unfinished(article)) || (catalogFilter === 'completed' && completed(article))).sort((a, b) => b.batch_at.localeCompare(a.batch_at));
+  el('admin-catalog-kind').textContent = '新闻目录';
+  el('admin-paper-count').textContent = `${visible.length}${filtering ? ` / ${newsArticles.length}` : ''} 篇新闻`;
+  const header = root.querySelector<HTMLElement>('.admin-progress-head');
+  if (header) header.innerHTML = '<span>新闻目录</span><span>文章精读</span><span></span><span></span>';
+  const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  paperPage = Math.min(paperPage, pages - 1);
+  el('admin-paper-list').innerHTML = visible.length ? visible.slice(paperPage * PAGE_SIZE, (paperPage + 1) * PAGE_SIZE).map(article => {
+    const day = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(article.batch_at));
+    const source = `${article.author} · ${article.source_name} · ${article.selection_kind === 'hot' ? '热点' : '精选'} · ${day}`;
+    const note = `选用原因：${article.selection_reason} 编辑处理：${article.editorial.note}`;
+    return `<article class="admin-paper-row"><div class="admin-paper-name"><a href="/news/?article=${encodeURIComponent(article.id)}"><strong>${esc(article.title)}</strong></a><p class="admin-news-meta">${esc(source)}</p><p class="admin-news-note">${esc(note)}</p></div>${progressCell('文章精读', article.analysis_total, article.analysis_cached)}<div></div><div></div></article>`;
+  }).join('') : `<div class="admin-empty"><p>${!newsArticles.length ? '前七天暂无已发布新闻' : query ? '没有符合当前搜索的新闻' : catalogFilter === 'unfinished' ? '前七天新闻已全部完成' : catalogFilter === 'completed' ? '前七天暂时没有已完成新闻' : '没有匹配的新闻'}</p></div>`;
+  el('admin-paper-pagination').hidden = pages <= 1;
+  el('admin-paper-page').textContent = `${paperPage + 1} / ${pages}`;
+  el<HTMLButtonElement>('admin-paper-prev').disabled = paperPage === 0;
+  el<HTMLButtonElement>('admin-paper-next').disabled = paperPage === pages - 1;
+}
 function renderPapers() {
+  if (selectedBoard === 'NEWS') {
+    renderNews();
+    return;
+  }
   el('admin-catalog-kind').textContent = '试卷目录';
   const query = search.value.trim().toLowerCase();
   const inBoard = (paper: Paper) => selectedBoard === 'POSTGRAD' ? !['CET4', 'CET6'].includes(paper.exam_level) : paper.exam_level === selectedBoard;
@@ -306,9 +349,11 @@ function setProgressBoard(board: Board) {
   search.value = saved?.query ?? '';
   paperPage = saved?.page ?? 0;
   catalogFilter = saved?.filter ?? 'all';
-  search.placeholder = `搜索${boardNames[board]}试卷、年份`;
+  search.placeholder = board === 'NEWS' ? '搜索新闻标题、话题、来源' : `搜索${boardNames[board]}试卷、年份`;
   root.querySelectorAll<HTMLButtonElement>('[data-progress-board]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.progressBoard === board)));
   renderPapers();
+  if (board === 'NEWS' && !newsLoaded) void loadPapers();
+  if (board !== 'NEWS' && !papersLoaded) void loadPapers();
 }
 function setCatalogFilter(filter: CatalogFilter) {
   catalogFilter = filter;
@@ -324,8 +369,13 @@ async function loadPapers() {
   if (papersLoading) return;
   papersLoading = true;
   try {
-    papers = (await request('/api/admin/analysis/papers')).papers;
-    papersLoaded = true;
+    if (selectedBoard === 'NEWS') {
+      newsArticles = (await request('/api/news')).articles ?? [];
+      newsLoaded = true;
+    } else {
+      papers = (await request('/api/admin/analysis/papers')).papers;
+      papersLoaded = true;
+    }
     renderPapers();
     if (expandedPaper) void loadSections(expandedPaper);
   } catch (error) {
@@ -396,7 +446,7 @@ function showPanel(panel: string) {
     tab.tabIndex = selected ? 0 : -1;
     el(tab.getAttribute('aria-controls')!).hidden = !selected;
   });
-  if (panel === 'progress' && !papersLoaded) void loadPapers();
+  if (panel === 'progress' && ((!papersLoaded && selectedBoard !== 'NEWS') || (!newsLoaded && selectedBoard === 'NEWS'))) void loadPapers();
 }
 function setJobStatus(next: JobStatus) {
   jobStatus = next;

@@ -9,6 +9,25 @@ const config = readConfig(); const news = readNewsConfig();
 const pool = new Pool({ connectionString: config.databaseUrl, max: 2 });
 let stopping = false;
 
+async function backfillRecentNews() {
+  if (!news.backfillDays) return;
+  const now = new Date();
+  const today = newsDay(now);
+  const slots: Date[] = [];
+  for (let offset = 0; offset < news.backfillDays; offset += 1) {
+    const day = newsDay(new Date(Date.parse(`${today}T00:00:00+08:00`) - offset * 86400000));
+    for (const hour of NEWS_HOURS) {
+      const slot = newsSlot(day, hour);
+      if (slot <= now) slots.push(slot);
+    }
+  }
+  for (const slot of slots) {
+    if (stopping) return;
+    try { await runBatch(slot, true); }
+    catch (error) { console.error(`Historical News backfill failed for ${slot.toISOString()}: ${error instanceof Error ? error.message : String(error)}`); }
+  }
+}
+
 async function runBatch(slot: Date, supplement = false) {
   if (slot > new Date()) throw new Error('Cannot ingest a future news batch');
   if (!config.apiKey || !config.apiUrl || !news.model || config.mode !== 'ai') throw new Error('News ingestion requires configured real AI credentials');
@@ -86,6 +105,7 @@ if (args[0] === '--slot') {
   const stop = () => { stopping=true; if (wake) clearTimeout(wake); releaseWait?.(); };
   process.once('SIGTERM',stop); process.once('SIGINT',stop);
   try {
+    await backfillRecentNews();
     while (!stopping) {
       const now = new Date();
       const batches = await pool.query(`SELECT scheduled_at,status,attempts,finished_at FROM news_batches WHERE scheduled_at >= $1`,[newsSlot(newsDay(now),NEWS_HOURS[0])]);

@@ -50,8 +50,9 @@ export function readNewsConfig(env: NodeJS.ProcessEnv = process.env) {
     NEWS_ENABLED: z.enum(['true', 'false']).default('false'),
     NEWS_MODEL: z.string().default(''),
     NEWS_MAX_ROUNDS: z.coerce.number().int().min(2).max(16).default(10),
+    NEWS_BACKFILL_DAYS: z.coerce.number().int().min(0).max(7).default(7),
   }).parse(env);
-  return { enabled: value.NEWS_ENABLED === 'true', model: value.NEWS_MODEL.trim() || env.AI_MODEL || '', maxRounds: value.NEWS_MAX_ROUNDS };
+  return { enabled: value.NEWS_ENABLED === 'true', model: value.NEWS_MODEL.trim() || env.AI_MODEL || '', maxRounds: value.NEWS_MAX_ROUNDS, backfillDays: value.NEWS_BACKFILL_DAYS };
 }
 
 export const NEWS_SELECTOR_PROMPT = `你是英语阅读网站的新闻编辑。服务器提供真实联网工具，不能凭记忆编造新闻、日期、正文、许可或热度。

@@ -27,7 +27,7 @@ export async function listNews(before?: string) {
     WHERE n.status='published'
     WINDOW w AS (PARTITION BY s.article_id ORDER BY s.paragraph_index,s.sentence_index)
   )
-  SELECT n.id,n.batch_at,n.selection_kind,n.title,n.source_name,n.published_at,n.word_count,n.difficulty,n.topic,
+  SELECT n.id,n.batch_at,n.selection_kind,n.title,n.author,n.source_name,n.source_url,n.license_name,n.license_url,n.selection_reason,n.published_at,n.word_count,n.difficulty,n.topic,
     COUNT(DISTINCT o.id)::int AS analysis_total,
     COUNT(DISTINCT a.sentence_id)::int AS analysis_cached,
     COUNT(DISTINCT j.sentence_id) FILTER (WHERE a.sentence_id IS NULL AND
@@ -48,7 +48,7 @@ export async function listNews(before?: string) {
     GROUP BY n.id
     ORDER BY n.batch_at DESC,n.selection_kind,n.published_at DESC`,
     [visible.map(row=>row.scheduled_at),config.promptVersion,config.model,config.mode]);
-  return { articles:result.rows, batches:visible.map(row=>({ ...row, reason:row.status==='failed'?'采集暂时失败，任务会按规则重试。':row.reason })), nextCursor:batches.rows.length>30?visible.at(-1).scheduled_at:null, schedule:{ timezone:'Asia/Shanghai', hours:[...NEWS_HOURS], articlesPerDay:NEWS_ARTICLES_PER_DAY, articlesPerSlot:NEWS_ARTICLES_PER_SLOT } };
+  return { articles:result.rows.map(row => ({ ...row, editorial: newsEditorialInfo(row.license_name) })), batches:visible.map(row=>({ ...row, reason:row.status==='failed'?'采集暂时失败，任务会按规则重试。':row.reason })), nextCursor:batches.rows.length>30?visible.at(-1).scheduled_at:null, schedule:{ timezone:'Asia/Shanghai', hours:[...NEWS_HOURS], articlesPerDay:NEWS_ARTICLES_PER_DAY, articlesPerSlot:NEWS_ARTICLES_PER_SLOT } };
 }
 export async function getNews(id: string) {
   const result = await pool.query(`SELECT id,title,author,source_name,source_url,published_at,batch_at,license_name,license_url,word_count,difficulty,difficulty_reason,topic,selection_kind,selection_reason,hotness_json AS evidence, paragraphs_json AS paragraphs
