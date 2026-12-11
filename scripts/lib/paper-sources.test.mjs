@@ -65,6 +65,15 @@ test('splits quoted sentences and retains legitimate short questions', () => {
   ]);
 });
 
+test('keeps titles and initials attached to a person name', () => {
+  assert.deepEqual(splitStudyParagraph('Dr. Susan Thompson called Mr. Fong. U. S. researchers agreed.'), [
+    'Dr. Susan Thompson called Mr. Fong.', 'U. S. researchers agreed.',
+  ]);
+  assert.deepEqual(splitStudyParagraph('A. B. Smith wrote the report. It was published yesterday.'), [
+    'A. B. Smith wrote the report.', 'It was published yesterday.',
+  ]);
+});
+
 test('imported study sentences contain text rather than isolated punctuation', () => {
   for (const { paper } of readPaperSources()) {
     for (const section of paper.sections) {

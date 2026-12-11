@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { readFileSync } from 'node:fs';
-import { readPaperSources, splitStudyParagraph } from './lib/paper-sources.mjs';
+import { readPaperSources, studySentenceRecords } from './lib/paper-sources.mjs';
 import { presentPaper } from '../packages/contracts/dist/shared-reading.js';
 
 const baseUrl = (process.env.DEPLOY_URL || 'http://localhost:8081').replace(/\/+$/, '');
@@ -127,8 +127,8 @@ await Promise.all(sources.map(async ({ file, paper: source }) => {
   const sections = sectionViews(expected);
   const sentences = expected.sections.flatMap((section, sectionIndex) =>
     (section.study_paragraphs ?? []).flatMap((paragraph, paragraphIndex) =>
-      splitStudyParagraph(paragraph).map((source, sentenceIndex) => ({
-        id: `${section.id}-sentence-${paragraphIndex + 1}-${sentenceIndex + 1}`,
+      studySentenceRecords(paragraph).map(({ source, sentenceIndex, idSentenceIndex }) => ({
+        id: `${section.id}-sentence-${paragraphIndex + 1}-${idSentenceIndex + 1}`,
         paragraphIndex: sectionIndex * 100 + paragraphIndex,
         sentenceIndex,
         source,

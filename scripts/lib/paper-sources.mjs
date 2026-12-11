@@ -37,6 +37,84 @@ export function readPaperSources(directory = paperDirectory) {
 }
 
 export function splitStudyParagraph(paragraph) {
-  // A quote starts a sentence only when text follows it; a closing quote stays with its sentence.
+  const text = paragraph.trim();
+  const protectedPeriods = [];
+  const boundary = /([.!?](?:["”])?)(\s+)(?=[A-Z\[]|["“]+[A-Za-z])/gu;
+
+  // Titles and initials contain periods that look exactly like sentence endings
+  // when the following name starts with a capital letter. Protect those periods
+  // while applying the normal sentence boundary rule.
+  for (const match of text.matchAll(boundary)) {
+    const punctuation = match[1];
+    const periodIndex = match.index + punctuation.lastIndexOf('.');
+    if (punctuation.includes('.') && isNameAbbreviation(text, periodIndex)) {
+      protectedPeriods.push(periodIndex);
+    }
+  }
+
+  if (!protectedPeriods.length) {
+    return text.split(/(?<=[.!?])\s+(?=[A-Z\[]|["“]+[A-Za-z])|(?<=[.!?]["”])\s+(?=[A-Z\[]|["“]+[A-Za-z])/u);
+  }
+
+  let protectedText = '';
+  let cursor = 0;
+  for (const periodIndex of protectedPeriods) {
+    protectedText += text.slice(cursor, periodIndex) + '\uE000';
+    cursor = periodIndex + 1;
+  }
+  protectedText += text.slice(cursor);
+  return protectedText
+    .split(/(?<=[.!?])\s+(?=[A-Z\[]|["“]+[A-Za-z])|(?<=[.!?]["”])\s+(?=[A-Z\[]|["“]+[A-Za-z])/u)
+    .map(sentence => sentence.replaceAll('\uE000', '.'));
+}
+
+// The original sentence IDs used the pre-abbreviation split positions. Keep
+// those positions for merged sentences so existing sentence IDs remain valid.
+export function studySentenceRecords(paragraph) {
+  const sentences = splitStudyParagraph(paragraph);
+  const legacySentences = splitStudyParagraphLegacy(paragraph);
+  const records = [];
+  let legacyIndex = 0;
+
+  for (const [sentenceIndex, source] of sentences.entries()) {
+    const expected = normalizeSentenceText(source);
+    let matchedIndex = -1;
+    let combined = '';
+    for (let candidate = legacyIndex; candidate < legacySentences.length; candidate += 1) {
+      combined = combined ? `${combined} ${legacySentences[candidate]}` : legacySentences[candidate];
+      if (normalizeSentenceText(combined) === expected) {
+        matchedIndex = candidate;
+        break;
+      }
+    }
+
+    const idSentenceIndex = matchedIndex >= legacyIndex ? legacyIndex : sentenceIndex;
+    records.push({ source, sentenceIndex, idSentenceIndex });
+    if (matchedIndex >= legacyIndex) legacyIndex = matchedIndex + 1;
+  }
+
+  return records;
+}
+
+function splitStudyParagraphLegacy(paragraph) {
   return paragraph.trim().split(/(?<=[.!?])\s+(?=[A-Z\[]|["“]+[A-Za-z])|(?<=[.!?]["”])\s+(?=[A-Z\[]|["“]+[A-Za-z])/u);
+}
+
+function normalizeSentenceText(text) {
+  return text.replace(/\s+/gu, ' ').trim();
+}
+
+const nameTitles = new Set(['Dr', 'Mr', 'Mrs', 'Ms', 'Prof', 'Rev', 'Gen', 'Lt', 'Col', 'Capt', 'Sgt', 'St']);
+const sentenceStarters = new Set(['A', 'An', 'And', 'As', 'At', 'But', 'By', 'For', 'From', 'He', 'Her', 'Here', 'His', 'How', 'I', 'If', 'In', 'It', 'Its', 'Meanwhile', 'More', 'Most', 'My', 'No', 'Not', 'Now', 'Of', 'On', 'One', 'Or', 'Our', 'She', 'So', 'Some', 'Such', 'That', 'The', 'Their', 'Then', 'There', 'These', 'They', 'This', 'Those', 'Though', 'To', 'Under', 'We', 'What', 'When', 'Where', 'Which', 'While', 'Who', 'Why', 'With', 'You']);
+
+function isNameAbbreviation(text, periodIndex) {
+  const beforePeriod = text.slice(0, periodIndex);
+  const match = beforePeriod.match(/(?:^|\s)([A-Za-z]+(?:\.[A-Za-z]+)*)$/u);
+  if (!match) return false;
+
+  const token = match[1];
+  if (nameTitles.has(token)) return true;
+  if (!/^[A-Za-z](?:\.[A-Za-z])+$/u.test(token) && !/^[A-Z]$/u.test(token)) return false;
+  const nextWord = text.slice(periodIndex + 1).match(/^\s+([A-Za-z]+)/u)?.[1];
+  return Boolean(nextWord && !sentenceStarters.has(nextWord));
 }

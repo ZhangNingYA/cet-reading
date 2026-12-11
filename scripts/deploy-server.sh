@@ -150,6 +150,9 @@ else
     seed_required=1
   fi
 fi
+# Repair sentence rows before replaying the generated seed. The repair keeps
+# existing IDs for merged sentences and avoids unique-position conflicts.
+database_psql < db/migrations/042_repair_name_sentence_splitting.sql
 if [[ "$seed_required" == 1 ]]; then
   database_psql < db/migrations/009_seed_papers.sql
 fi

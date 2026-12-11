@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ImportPaperSchema } from '@cet-reading/contracts';
-import { readPaperSources, splitStudyParagraph } from './lib/paper-sources.mjs';
+import { readPaperSources, studySentenceRecords } from './lib/paper-sources.mjs';
 
 const quote = (value) => value == null ? 'NULL' : `'${String(value).replaceAll("'", "''")}'`;
 const json = (value) => quote(JSON.stringify(value));
@@ -30,9 +30,9 @@ for (const source of sources) {
         ['position', 'type', 'prompt', 'options_json', 'answer_text', 'explanation', 'points']));
     }
     for (const [paragraphIndex, paragraph] of section.study_paragraphs.entries()) {
-      const sentences = splitStudyParagraph(paragraph);
-      for (const [sentenceIndex, source] of sentences.entries()) {
-        const id = `${section.id}-sentence-${paragraphIndex + 1}-${sentenceIndex + 1}`;
+      const sentences = studySentenceRecords(paragraph);
+      for (const { sentenceIndex, source, idSentenceIndex } of sentences) {
+        const id = `${section.id}-sentence-${paragraphIndex + 1}-${idSentenceIndex + 1}`;
         statements.push(insert('sentences',
           ['id', 'paper_id', 'paragraph_index', 'sentence_index', 'source_text', 'section_id'],
           [quote(id), quote(paper.id), sectionIndex * 100 + paragraphIndex, sentenceIndex, quote(source), quote(section.id)],

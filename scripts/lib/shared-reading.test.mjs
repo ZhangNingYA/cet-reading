@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { presentPaper } from '../../packages/contracts/dist/shared-reading.js';
-import { readPaperSources, splitStudyParagraph } from './paper-sources.mjs';
+import { readPaperSources, studySentenceRecords } from './paper-sources.mjs';
 
 function paperView(id) {
   const source = readPaperSources().find(({ paper }) => paper.id === id).paper;
@@ -11,8 +11,8 @@ function paperView(id) {
       ...section, questions: questions.map(({ answer, explanation, points, ...question }) => question),
     })),
     sentences: source.sections.flatMap(section => section.study_paragraphs.flatMap((paragraph, index) =>
-      splitStudyParagraph(paragraph).map((source, sentenceIndex) => ({
-        id: `${section.id}-sentence-${index + 1}-${sentenceIndex + 1}`,
+      studySentenceRecords(paragraph).map(({ source, sentenceIndex, idSentenceIndex }) => ({
+        id: `${section.id}-sentence-${index + 1}-${idSentenceIndex + 1}`,
         sectionId: section.id, paragraphIndex: index, sentenceIndex, source,
       })),
     )),
