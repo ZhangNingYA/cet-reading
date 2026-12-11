@@ -6,7 +6,9 @@ const list = node<HTMLElement>('news-list'); const status = node<HTMLElement>('n
 const search = node<HTMLInputElement>('news-search'); const more = node<HTMLButtonElement>('news-more'); const retry = node<HTMLButtonElement>('news-retry');
 const apiBase = library.dataset.apiBase || '';
 type Progress = { analysis_total?:number; analysis_cached?:number; analysis_pending?:number; analysis_running?:number; analysis_failed?:number };
+type Editorial = { edited:boolean; note:string };
 type Summary = Progress & { id:string; title:string; source_name:string; batch_at:string; published_at:string; selection_kind:string; topic:string; difficulty:string; word_count:number };
+type Article = Summary & Parameters<typeof mountIntensive>[0] & { author:string; source_url:string; license_name:string; license_url:string; selection_reason:string; editorial:Editorial; paragraphs:string[] };
 type Batch = { scheduled_at:string; status:string };
 let articles: Summary[] = []; let batches: Batch[] = []; let cursor: string | null = null;
 const scheduledHours = [6,11,15];
@@ -76,16 +78,19 @@ async function openArticle(id:string,writeHistory=false) {
   if(writeHistory) history.pushState({},'',`?article=${encodeURIComponent(id)}`);
   status.textContent='正在加载文章…'; status.classList.remove('sr-only');
   try {
-    const article=await json(`/api/news/${encodeURIComponent(id)}`); if(request!==viewRequest)return;
+    const article:Article=await json(`/api/news/${encodeURIComponent(id)}`); if(request!==viewRequest)return;
     activeArticleId=id;
     library.hidden=true;reader.hidden=false;document.body.classList.add('reader-page');
     node('news-title').textContent=article.title;
     node('news-meta').textContent=`${article.selection_kind==='hot'?'热点':'阅读'} · ${article.topic} · ${difficulty(article.difficulty)} · ${article.word_count.toLocaleString()} 词 · ${date(article.published_at)}`;
     node<HTMLElement>('news-analysis-status').textContent=progressText(article,'精读缓存暂未开始');
-    const attribution=node('news-attribution'); attribution.replaceChildren(document.createTextNode(`${article.author} · `));
+    const attribution=node('news-attribution'); attribution.replaceChildren();
+    const sourceLine=element('p','news-editorial-line');
+    sourceLine.append(document.createTextNode(`来源：${article.author} · `));
     const source=element('a','',article.source_name);source.href=article.source_url;source.target='_blank';source.rel='noopener noreferrer';
     const license=element('a','',article.license_name);license.href=article.license_url;license.target='_blank';license.rel='noopener noreferrer';
-    attribution.append(source,document.createTextNode(' · '),license,document.createTextNode(' · 原文，链接转为文字'));
+    sourceLine.append(source,document.createTextNode(' · 授权：'),license);
+    attribution.append(sourceLine,element('p','news-editorial-line',`选用原因：${article.selection_reason}`),element('p','news-editorial-line',`编辑处理：${article.editorial.note}`));
     const content=node('news-content');content.replaceChildren();
     dispose=mountIntensive(article,apiBase,content,{analysisPath:`/api/news/${encodeURIComponent(id)}/analyses`,hideNavigation:true});
     node('news-title').focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
