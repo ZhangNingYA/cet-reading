@@ -727,7 +727,8 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
         const lemma = 'lemma' in token && typeof token.lemma === 'string' ? token.lemma : undefined;
         heading.append(element('strong', 'word-headword', token.text), element('span', 'word-pos', pos ?? ''));
         if (lemma && lemma.toLowerCase() !== token.text.toLowerCase()) heading.append(element('span', 'word-lemma', `原形 ${lemma}`));
-        const contextMeaning = 'contextMeaning' in token && typeof token.contextMeaning === 'string' ? token.contextMeaning : undefined;
+        const vocabularyMeaning = analysis.vocabulary?.find(item => item.ranges.some(range => selected?.wordIndex !== null && selected?.wordIndex !== undefined && selected.wordIndex >= range.tokenStart && selected.wordIndex < range.tokenEnd))?.meaning;
+        const contextMeaning = 'contextMeaning' in token && typeof token.contextMeaning === 'string' ? token.contextMeaning : vocabularyMeaning;
         if (contextMeaning) {
           wordDetail.append(heading, element('p', 'word-meaning', contextMeaning));
           wordDetail.hidden = false;
