@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { Pool } from 'pg';
 import { readConfig } from '@cet-reading/contracts/config';
-import { NEWS_ARTICLES_PER_SLOT, NEWS_HOURS, newsDay, newsSlot, nextNewsSlot, readNewsConfig, splitNewsParagraph } from '@cet-reading/contracts/news';
+import { NEWS_ARTICLES_PER_DAY, NEWS_ARTICLES_PER_SLOT, NEWS_HOURS, newsDay, newsSlot, nextNewsSlot, readNewsConfig, splitNewsParagraph } from '@cet-reading/contracts/news';
 import { loadCandidates, digest } from './news-sources.js';
 import { selectNews, validateNewsPicks } from './news-selector.js';
 
@@ -14,13 +14,16 @@ async function backfillRecentNews() {
   const now = new Date();
   const today = newsDay(now);
   const slots: Date[] = [];
-  for (let offset = 0; offset < news.backfillDays; offset += 1) {
+  for (let offset = 0; offset <= news.backfillDays; offset += 1) {
     const day = newsDay(new Date(Date.parse(`${today}T00:00:00+08:00`) - offset * 86400000));
     for (const hour of NEWS_HOURS) {
       const slot = newsSlot(day, hour);
       if (slot <= now) slots.push(slot);
     }
   }
+  slots.sort((a, b) => b.getTime() - a.getTime());
+  slots.splice(NEWS_ARTICLES_PER_DAY * news.backfillDays);
+  slots.reverse();
   for (let pass = 0; pass < 2; pass += 1) {
     for (const slot of slots) {
       if (stopping) return;
