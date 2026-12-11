@@ -23,12 +23,12 @@ async function backfillRecentNews() {
   }
   for (const slot of slots) {
     if (stopping) return;
-    try { await runBatch(slot, true); }
+    try { await runBatch(slot, true, now); }
     catch (error) { console.error(`Historical News backfill failed for ${slot.toISOString()}: ${error instanceof Error ? error.message : String(error)}`); }
   }
 }
 
-async function runBatch(slot: Date, supplement = false) {
+async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) {
   if (slot > new Date()) throw new Error('Cannot ingest a future news batch');
   if (!config.apiKey || !config.apiUrl || !news.model || config.mode !== 'ai') throw new Error('News ingestion requires configured real AI credentials');
   const client = await pool.connect();
@@ -42,7 +42,7 @@ async function runBatch(slot: Date, supplement = false) {
     if (!claimed.rowCount) return console.log(`Batch ${slot.toISOString()} already finished or exhausted retries`);
     console.log(`Collecting news batch ${slot.toISOString()} (Shanghai)`);
     try {
-      const { candidates, failures } = await loadCandidates(slot);
+      const { candidates, failures } = await loadCandidates(selectionCutoff);
       const recent = await client.query(`SELECT title,source_url,event_key,content_hash FROM news_articles WHERE status='published' ORDER BY batch_at DESC LIMIT 180`);
       const existing = await client.query('SELECT selection_kind FROM news_articles WHERE batch_at=$1',[slot]);
       const remaining = NEWS_ARTICLES_PER_SLOT-existing.rows.length;
@@ -54,8 +54,8 @@ async function runBatch(slot: Date, supplement = false) {
       const urls = new Set(allUrls.rows.map(item => item.source_url)); const hashes = new Set(allUrls.rows.map(item => item.content_hash));
       const fresh = candidates.filter(item => !urls.has(item.url));
       if (!fresh.length) throw new Error('No fresh licensed candidates: ' + failures.join('; '));
-      const result = await selectNews(config, news.model, news.maxRounds, fresh, slot, recent.rows, { total: remaining });
-      const checked = validateNewsPicks(result.selection, result.articles, result.evidence, slot, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())));
+      const result = await selectNews(config, news.model, news.maxRounds, fresh, selectionCutoff, recent.rows, { total: remaining });
+      const checked = validateNewsPicks(result.selection, result.articles, result.evidence, selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())));
       const chosen = checked.chosen.filter(item => !hashes.has(item.article.contentHash)).slice(0,remaining);
       const total = chosen.length+existing.rows.length;
       const reasons = [result.selection.shortfall, ...checked.rejected, ...(chosen.length < remaining ? failures : [])].filter(Boolean);
@@ -78,7 +78,7 @@ async function runBatch(slot: Date, supplement = false) {
         }
       }
       const previous = claimed.rows[0].audit_json;
-      const audit = { model:news.model, cutoff:slot.toISOString(), candidateCount:fresh.length, failures, selection:result.selection, rejected:checked.rejected, tools:result.audit };
+      const audit = { model:news.model, cutoff:selectionCutoff.toISOString(), batchAt:slot.toISOString(), candidateCount:fresh.length, failures, selection:result.selection, rejected:checked.rejected, tools:result.audit };
       await client.query(`UPDATE news_batches SET status=$2,finished_at=NOW(),reason=$3,audit_json=$4 WHERE scheduled_at=$1`, [slot,total>=NEWS_ARTICLES_PER_SLOT?'complete':'partial',total>=NEWS_ARTICLES_PER_SLOT?'':reasons.join('\n'),JSON.stringify({ ...audit, ...(supplement?{ priorRuns:[...(previous.priorRuns||[]),Object.fromEntries(Object.entries(previous).filter(([key])=>key!=='priorRuns'))] }: {}) })]);
       await client.query('COMMIT');
       console.log(JSON.stringify({ batch:slot.toISOString(), count:total, added:chosen.length, titles:chosen.map(item=>item.article.title), reason:total>=NEWS_ARTICLES_PER_SLOT?'':reasons.join('\n') }));
