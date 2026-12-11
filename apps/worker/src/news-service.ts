@@ -77,14 +77,14 @@ if (args[0] === '--slot') {
   const idle = setInterval(()=>{},60000);
   const stop = () => { clearInterval(idle); void pool.end(); }; process.once('SIGTERM',stop); process.once('SIGINT',stop);
 } else {
-  console.log(`News schedule: 2 articles daily at 08:00 Asia/Shanghai; next ${nextNewsSlot(new Date()).toISOString()}`);
+  console.log(`News schedule: 1 article at ${NEWS_HOURS.map(hour=>String(hour).padStart(2,'0')+':00').join(', ')} Asia/Shanghai; next ${nextNewsSlot(new Date()).toISOString()}`);
   let wake: ReturnType<typeof setTimeout> | undefined; let releaseWait: (()=>void) | undefined;
   const stop = () => { stopping=true; if (wake) clearTimeout(wake); releaseWait?.(); };
   process.once('SIGTERM',stop); process.once('SIGINT',stop);
   try {
     while (!stopping) {
       const now = new Date();
-      const batches = await pool.query(`SELECT scheduled_at,status,attempts,finished_at FROM news_batches WHERE scheduled_at >= $1`,[newsSlot(newsDay(now),8)]);
+      const batches = await pool.query(`SELECT scheduled_at,status,attempts,finished_at FROM news_batches WHERE scheduled_at >= $1`,[newsSlot(newsDay(now),NEWS_HOURS[0])]);
       const recorded = new Map(batches.rows.map(row=>[new Date(row.scheduled_at).toISOString(),row]));
       for (const hour of NEWS_HOURS) {
         const slot = newsSlot(newsDay(now),hour); if (slot > now || stopping) continue;

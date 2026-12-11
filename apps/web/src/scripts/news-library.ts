@@ -9,6 +9,7 @@ type Progress = { analysis_total?:number; analysis_cached?:number; analysis_pend
 type Summary = Progress & { id:string; title:string; source_name:string; batch_at:string; published_at:string; selection_kind:string; topic:string; difficulty:string; word_count:number };
 type Batch = { scheduled_at:string; status:string };
 let articles: Summary[] = []; let batches: Batch[] = []; let cursor: string | null = null;
+const scheduledHours = [6,11,15];
 let dispose: (()=>void) | undefined; let viewRequest=0; let activeArticleId:string|null=null;
 const date = (time: string, options: Intl.DateTimeFormatOptions = {}) => new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',...options}).format(new Date(time));
 const difficulty = (value:string) => ({ CET6:'六级',NEEP:'考研',advanced:'进阶' }[value] || value);
@@ -37,7 +38,9 @@ function render() {
     const [year,month,dayNumber]=day.split('-');
     const dayGroup=element('section','news-day');
     dayGroup.append(element('h2','news-day-heading',`${year!.slice(-2)}/${Number(month)}/${Number(dayNumber)}`));
-    for(const hour of [8]) {
+    const shanghaiHour=(time:string)=>Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hour12:false}).format(new Date(time)));
+    const batchHours=[...new Set([...scheduledHours,...batches.filter(item=>dayKey(item.scheduled_at)===day).map(item=>shanghaiHour(item.scheduled_at))])].sort((a,b)=>a-b);
+    for(const hour of batchHours) {
       const slot=new Date(`${day}T${String(hour).padStart(2,'0')}:00:00+08:00`).toISOString();
       const batch=batches.find(item=>item.scheduled_at===slot);
       const entries=visible.filter(item=>item.batch_at===slot); if(query&&!entries.length)continue;

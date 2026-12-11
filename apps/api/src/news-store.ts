@@ -1,5 +1,6 @@
 import { pool } from './store.js';
 import { config } from './config.js';
+import { NEWS_ARTICLES_PER_DAY, NEWS_ARTICLES_PER_SLOT, NEWS_HOURS } from '@cet-reading/contracts/news';
 
 export async function listNews(before?: string) {
   const batches = await pool.query(`SELECT b.scheduled_at,b.status,b.reason,count(n.id)::int AS article_count
@@ -37,7 +38,7 @@ export async function listNews(before?: string) {
     GROUP BY n.id
     ORDER BY n.batch_at DESC,n.selection_kind,n.published_at DESC`,
     [visible.map(row=>row.scheduled_at),config.promptVersion,config.model,config.mode]);
-  return { articles:result.rows, batches:visible.map(row=>({ ...row, reason:row.status==='failed'?'采集暂时失败，任务会按规则重试。':row.reason })), nextCursor:batches.rows.length>30?visible.at(-1).scheduled_at:null, schedule:{ timezone:'Asia/Shanghai', hours:[8], articlesPerDay:2 } };
+  return { articles:result.rows, batches:visible.map(row=>({ ...row, reason:row.status==='failed'?'采集暂时失败，任务会按规则重试。':row.reason })), nextCursor:batches.rows.length>30?visible.at(-1).scheduled_at:null, schedule:{ timezone:'Asia/Shanghai', hours:[...NEWS_HOURS], articlesPerDay:NEWS_ARTICLES_PER_DAY, articlesPerSlot:NEWS_ARTICLES_PER_SLOT } };
 }
 export async function getNews(id: string) {
   const result = await pool.query(`SELECT id,title,author,source_name,source_url,published_at,batch_at,license_name,license_url,word_count,difficulty,difficulty_reason,topic,selection_kind,selection_reason,hotness_json AS evidence, paragraphs_json AS paragraphs

@@ -50,7 +50,7 @@ await Promise.all(sectionPaths.map(async (path) => {
 }));
 const newsResponse = await fetchWithRetry('/api/news');
 const news = await newsResponse.json();
-if (!Array.isArray(news.articles) || !Array.isArray(news.batches) || news.schedule?.timezone !== 'Asia/Shanghai' || news.schedule?.articlesPerDay !== 2) {
+if (!Array.isArray(news.articles) || !Array.isArray(news.batches) || news.schedule?.timezone !== 'Asia/Shanghai' || news.schedule?.articlesPerDay !== 3 || JSON.stringify(news.schedule?.hours) !== JSON.stringify([6, 11, 15])) {
   throw new Error('Unexpected daily News API payload');
 }
 const papersResponse = await fetchWithRetry('/api/papers');

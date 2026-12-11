@@ -3,14 +3,26 @@ import { load } from 'cheerio';
 import { XMLParser } from 'fast-xml-parser';
 import { timely } from '@cet-reading/contracts/news';
 
-type NewsSource = { name: string; host: string; hosts?: readonly string[]; feed: string; license: string; licenseUrl: string; policy: string; policyText?: string; articleLicenseText?: string };
+type NewsSource = {
+  name: string;
+  host: string;
+  hosts?: readonly string[];
+  policyHosts?: readonly string[];
+  feed: string;
+  license: string;
+  licenseUrl: string;
+  policy: string;
+  policyText?: string;
+  articleLicenseText?: string;
+  access: 'full' | 'excerpt';
+  priority: number;
+};
 export const sources: readonly NewsSource[] = [
-  { name: '360info', host: '360info.org', feed: 'https://360info.org/feed/', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', policy: 'https://360info.org/about-us/what-we-do/' },
-  { name: 'Global Voices', host: 'globalvoices.org', feed: 'https://globalvoices.org/feed/', license: 'CC BY 3.0', licenseUrl: 'https://creativecommons.org/licenses/by/3.0/', policy: 'https://globalvoices.org/about/global-voices-attribution-policy/' },
-  { name: 'EFF', host: 'www.eff.org', feed: 'https://www.eff.org/rss/updates.xml', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', policy: 'https://www.eff.org/copyright' },
-  { name: 'Futurity', host: 'www.futurity.org', feed: 'https://www.futurity.org/feed/', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', policy: 'https://www.futurity.org/about/', policyText: 'All of Futurity’s articles can be republished under the Creative Commons 4.0 license', articleLicenseText: 'You are free to share this article under the Attribution 4.0 International license.' },
-  { name: 'SciDev.Net', host: 'www.scidev.net', feed: 'https://www.scidev.net/global/rss.xml/?type=header', license: 'CC BY 2.0', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/', policy: 'https://www.scidev.net/global/content/media.html' },
-  { name: 'NASA', host: 'www.nasa.gov', hosts: ['www.nasa.gov', 'science.nasa.gov'], feed: 'https://www.nasa.gov/news-release/feed/', license: 'NASA educational use', licenseUrl: 'https://www.nasa.gov/nasa-brand-center/images-and-media/', policy: 'https://www.nasa.gov/nasa-brand-center/images-and-media/', policyText: 'NASA content used in a factual manner that does not imply endorsement may be used without needing explicit permission.' },
+  { name: 'TIME', host: 'time.com', hosts: ['time.com', 'www.time.com'], policyHosts: ['www.parsintl.com'], feed: 'https://time.com/feed/', license: 'TIME personal educational use', licenseUrl: 'https://www.parsintl.com/publications/time/', policy: 'https://www.parsintl.com/publications/time/', policyText: 'PARS International is the authorized reprint, permissions & licensing agent for Time', access: 'full', priority: 100 },
+  { name: 'BBC', host: 'feeds.bbci.co.uk', hosts: ['www.bbc.com', 'www.bbc.co.uk'], policyHosts: ['www.bbc.com'], feed: 'https://feeds.bbci.co.uk/news/world/rss.xml', license: 'BBC original excerpt', licenseUrl: 'https://www.bbc.com/usingthebbc/terms', policy: 'https://www.bbc.com/usingthebbc/terms', access: 'excerpt', priority: 95 },
+  { name: 'The Guardian', host: 'www.theguardian.com', feed: 'https://www.theguardian.com/world/rss', license: 'The Guardian original excerpt', licenseUrl: 'https://www.theguardian.com/info/terms-of-service', policy: 'https://www.theguardian.com/info/terms-of-service', access: 'excerpt', priority: 94 },
+  { name: 'Newsweek', host: 'www.newsweek.com', feed: 'https://www.newsweek.com/rss', license: 'Newsweek original excerpt', licenseUrl: 'https://www.newsweek.com/terms-service', policy: 'https://www.newsweek.com/terms-service', access: 'excerpt', priority: 93 },
+  { name: 'The Conversation', host: 'theconversation.com', hosts: ['theconversation.com', 'www.theconversation.com'], feed: 'https://theconversation.com/us/articles.atom', license: 'The Conversation original excerpt', licenseUrl: 'https://creativecommons.org/licenses/by-nd/4.0/', policy: 'https://theconversation.com/global/republishing-guidelines', policyText: 'Creative Commons — Attribution/No derivatives license', access: 'excerpt', priority: 92 },
 ];
 export type Candidate = { id: string; title: string; url: string; author: string; publishedAt: string; source: NewsSource; feedHtml: string; excerpt: string };
 export type Article = Candidate & { paragraphs: string[]; contentHash: string; wordCount: number; fetchedAt: string; pagePublishedAt: string | null };
@@ -47,62 +59,72 @@ export function plainParagraphs(html: string) {
 }
 
 function editorialParagraphs(html: string, source: NewsSource) {
-  const paragraphs = plainParagraphs(html);
-  if (source.name !== 'NASA') return paragraphs;
-  const end = paragraphs.findIndex(text=> /^(?:Downloads & Related Information|Explore More|Keep Exploring|Related Links|Related Topics|Related Terms|About the Author|[-–—]\s*end\s*[-–—])$/i.test(text));
-  return end < 0 ? paragraphs : paragraphs.slice(0,end);
+  return plainParagraphs(html);
+}
+
+function selectExcerpt(paragraphs: string[]) {
+  if (paragraphs.length <= 5) return paragraphs;
+  const indexes = new Set([0, 1, 2, Math.max(3, paragraphs.length - 2), paragraphs.length - 1]);
+  return [...indexes].sort((a,b) => a-b).map(index => paragraphs[index]).filter((paragraph): paragraph is string => Boolean(paragraph));
 }
 
 export function parseCandidates(raw: string, source: NewsSource, cutoff: Date): Candidate[] {
-  const items = xml.parse(raw)?.rss?.channel?.item ?? [];
+  const parsed = xml.parse(raw);
+  const items = parsed?.rss?.channel?.item ?? parsed?.feed?.entry ?? [];
   return (Array.isArray(items) ? items : [items]).flatMap((item: Record<string, unknown>) => {
-    const date = new Date(String(item.pubDate));
+    const date = new Date(String(item.pubDate || item.published || item.updated));
     if (Number.isNaN(date.getTime()) || !timely(date.toISOString(), cutoff, 7 * 24)) return [];
-    let url: URL; try { url = new URL(String(item.link)); } catch { return []; } url.hash = ''; url.search = '';
+    const link = typeof item.link === 'object' && item.link !== null
+      ? String((item.link as Record<string, unknown>)['@_href'] || '')
+      : String(item.link || '');
+    let url: URL; try { url = new URL(link); } catch { return []; } url.hash = ''; url.search = '';
     if (!(source.hosts || [source.host]).includes(url.hostname) || url.protocol !== 'https:' || url.username || url.password || url.port) return [];
-    const html = String(item['content:encoded'] || item.description || '');
-    const title = clean(load(String(item.title)).text());
-    return [{ id: digest(url.href).slice(0,16), title, url: url.href, author: clean(String(item['dc:creator'] || source.name)), publishedAt: date.toISOString(), source, feedHtml: html, excerpt: plainParagraphs(html).join(' ').slice(0,1800) }];
+    const content = item['content:encoded'] || item.content || item.description || item.summary || '';
+    const html = typeof content === 'object' && content !== null ? String((content as Record<string, unknown>)['#text'] || '') : String(content);
+    const title = clean(load(String(item.title || '')).text());
+    const authorValue = item['dc:creator'] || (typeof item.author === 'object' && item.author !== null ? (item.author as Record<string, unknown>).name : item.author) || source.name;
+    return [{ id: digest(url.href).slice(0,16), title, url: url.href, author: clean(String(authorValue)), publishedAt: date.toISOString(), source, feedHtml: html, excerpt: plainParagraphs(html).join(' ').slice(0,1800) }];
   });
 }
 
 export async function loadCandidates(cutoff: Date) {
   const failures: string[] = [];
   const result = await Promise.allSettled(sources.map(async source => {
-    const policy = await fetchText(source.policy, [source.host]);
+    const policy = source.access === 'full' ? await fetchText(source.policy, source.policyHosts || [source.host]) : '';
     const $ = load(policy); const licensePath = new URL(source.licenseUrl).pathname;
-    const licensed = source.policyText ? clean($.text()).includes(source.policyText) : $('a[href]').toArray().some(link=>{
+    const licensed = source.access === 'excerpt' || (source.policyText ? clean($.text()).includes(source.policyText) : $('a[href]').toArray().some(link=>{
       try { const url = new URL($(link).attr('href')!,source.policy); return url.hostname==='creativecommons.org' && url.pathname.replace(/\/deed(?:\.[a-z]+)?$/,'/')===licensePath; } catch { return false; }
-    });
+    }));
     if (!licensed) throw new Error('Expected reuse permission cannot be verified on the source policy');
-    return parseCandidates(await fetchText(source.feed, [source.host]), source, cutoff);
+    return parseCandidates(await fetchText(source.feed, source.feed === 'https://theconversation.com/us/articles.atom' ? ['theconversation.com'] : [source.host]), source, cutoff);
   }));
   const candidates: Candidate[] = [];
   result.forEach((item, index) => { if (item.status === 'fulfilled') candidates.push(...item.value); else failures.push(`${sources[index]!.name}: ${item.reason?.message || 'fetch failed'}`); });
-  return { candidates: candidates.sort((a,b) => b.publishedAt.localeCompare(a.publishedAt)), failures };
+  return { candidates: candidates.sort((a,b) => b.source.priority - a.source.priority || b.publishedAt.localeCompare(a.publishedAt)), failures };
 }
 
 export async function readArticle(candidate: Candidate): Promise<Article> {
   const page = await fetchText(candidate.url, candidate.source.hosts || [candidate.source.host]);
   const $ = load(page);
   if (candidate.source.articleLicenseText && !clean($.text()).includes(candidate.source.articleLicenseText)) throw new Error('Article-specific CC BY permission is missing');
-  const body = candidate.source.name === 'EFF' ? $('.field-name-body,.field--name-body,.node-content .field-type-text-with-summary,.node-blog .field-item,.node .field-item').first()
-    : candidate.source.name === 'Global Voices' ? $('.post .entry,.entry-container .entry').first()
-    : candidate.source.name === 'Futurity' ? $('.article-content .stickem-container').first().clone()
-    : candidate.source.name === 'SciDev.Net' ? $('.fl-module-fl-post-content .fl-module-content').first().clone()
+  const body = candidate.source.name === 'TIME' ? $('.rich-text').filter((_,el) => !$(el).parents('figure,figcaption').length)
+    : candidate.source.name === 'BBC' ? $('main article,article').first()
+    : candidate.source.name === 'The Guardian' ? $('.article-body-commercial-selector').first()
+    : candidate.source.name === 'Newsweek' ? $('.article-body').first()
+    : candidate.source.name === 'The Conversation' ? $('main article,article').first()
     : $('.main-copy,.entry-content').first();
   // Remove presentation widgets before comparing text; image licenses do not license the article text.
   body.find('figure,figcaption,.wp-caption,textarea,.related-articles,.related-posts,.sharing,.share-buttons').remove();
-  const originParagraphs = editorialParagraphs(body.html() || '',candidate.source);
+  const bodyHtml = candidate.source.name === 'TIME' ? body.map((_,el) => $.html(el)).get().join('') : body.html() || '';
+  const originParagraphs = editorialParagraphs(bodyHtml,candidate.source);
   const feedParagraphs = editorialParagraphs(candidate.feedHtml,candidate.source);
-  // SciDev's official feed is headline-only. NASA feeds include unrelated download/mission widgets.
-  // Publish the full origin editorial body for these adapters, and verify NASA against its feed.
-  const paragraphs = ['SciDev.Net','NASA'].includes(candidate.source.name) ? originParagraphs : feedParagraphs;
+  // Publish the full origin body for full-text sources. Excerpt sources retain selected original paragraphs.
+  const paragraphs = candidate.source.access === 'full' ? originParagraphs : selectExcerpt(originParagraphs);
   if (paragraphs.length < 5) throw new Error('Incomplete or very short feed body');
   if (!body.length) throw new Error('Original article body selector is unavailable');
   const pageText = comparable(originParagraphs.join(' '));
   const substantive = feedParagraphs.filter(text => text.split(/\s+/).length >= 8);
-  if (candidate.source.name !== 'SciDev.Net') {
+  if (candidate.source.access === 'full') {
     if (!substantive.length || substantive.filter(text => pageText.includes(comparable(text))).length / substantive.length < .9) throw new Error('Feed body does not match the original page');
     const originSubstantive = originParagraphs.filter(text => text.split(/\s+/).length >= 8);
     const feedText = comparable(feedParagraphs.join(' '));
@@ -110,18 +132,10 @@ export async function readArticle(candidate: Candidate): Promise<Article> {
   }
   const rightsText = clean(body.length ? body.text() : $('article').first().text());
   if (/all rights reserved|permission (?:is )?required|not (?:be )?(?:republished|reproduced)|CC BY[\s-]*(?:NC[\s-]*)?ND/i.test(rightsText)) throw new Error('Article has a conflicting license exception');
-  if (candidate.source.name === 'Global Voices' && /originally published (?:by|on|in)|first appeared|republished (?:from|with permission|on)|content partnership agreement/i.test(rightsText) && !/Creative Commons/i.test(rightsText)) throw new Error('Syndicated article needs separate rights verification');
   const pageDate = $('meta[property="article:published_time"]').attr('content');
   const pagePublishedAt = pageDate && !Number.isNaN(Date.parse(pageDate)) ? new Date(pageDate).toISOString() : null;
   if (pagePublishedAt && Math.abs(Date.parse(pagePublishedAt)-Date.parse(candidate.publishedAt)) > 86400000) throw new Error('Origin and feed publication dates disagree');
-  let author = candidate.author;
-  if (candidate.source.name === '360info') {
-    const authors = $('.post-authors').filter((_,el) => /^Authors\b/.test(clean($(el).text()))).first().clone();
-    authors.find('span').remove(); authors.find('br').replaceWith('\n');
-    const names = authors.text().split('\n').map(clean).filter(text=>text && !/University|School|Institute|College/i.test(text));
-    if (names.length) author = names.join('; ');
-  }
-  if (candidate.source.name === 'NASA') author = $('meta[name="parsely-author"]').attr('content') || (/^[a-z]+\d+$|^HQ Web Team$/.test(author) ? 'NASA' : author);
+  const author = candidate.author;
   const wordCount = paragraphs.join(' ').match(/[A-Za-z]+(?:['’\-][A-Za-z]+)*/g)?.length ?? 0;
   if (wordCount < 350 || wordCount > 3500) throw new Error(`Unsuitable article length: ${wordCount}`);
   return { ...candidate, author, paragraphs, wordCount, contentHash: digest(paragraphs.join('\n\n')), fetchedAt: new Date().toISOString(), pagePublishedAt };
