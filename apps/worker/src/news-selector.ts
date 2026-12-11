@@ -25,7 +25,6 @@ export function validateNewsPicks(selection: NewsSelection, articles: Map<string
     const fail = (reason: string) => rejected.push(`${article?.title || pick.candidateId}: ${reason}`);
     if (!article) { fail('AI 未读取或未能核验完整正文'); continue; }
     if (used.has(article.url) || hashes.has(article.contentHash) || events.has(pick.eventKey.toLowerCase().trim())) { fail('重复正文或事件'); continue; }
-    if (chosen.filter(item => item.pick.kind === pick.kind).length >= (pick.kind === 'hot' ? 2 : 1)) { fail('超出本轮类别配额'); continue; }
     const proofs = [...new Set(pick.evidenceIds)].map(id => evidence.get(id)).filter((item): item is Evidence => Boolean(item));
     if (pick.kind === 'hot') {
       if (!timely(article.publishedAt, cutoff, 48) || !pick.eventAt || !timely(pick.eventAt, cutoff, 48)) { fail('发表或事件时间不满足 48 小时时效要求'); continue; }

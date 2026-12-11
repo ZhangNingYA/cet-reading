@@ -16,6 +16,10 @@ test('each daily news batch accepts at most two selected articles',()=>{
   assert.equal(NEWS_ARTICLES_PER_SLOT,2);
   assert.equal(NewsSelectionSchema.safeParse({selections:[pick],shortfall:''}).success,true);
   assert.equal(NewsSelectionSchema.safeParse({selections:[pick,{...pick,candidateId:'c2',eventKey:'another-event'}],shortfall:''}).success,true);
+  const curated = {...pick,kind:'curated',eventAt:null,evidenceIds:[]};
+  const second = {...article,id:'c2',url:'https://360info.org/second/',contentHash:'hash2'};
+  const curatedPicks = validate([curated,{...curated,candidateId:'c2',eventKey:'another-curated-event'}],new Map([['c1',article],['c2',second]]),new Map());
+  assert.equal(curatedPicks.chosen.length,2);
 });
 
 test('news slots use Shanghai time and roll over after the daily 08:00 slot',()=>{
