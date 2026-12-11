@@ -72,5 +72,5 @@ export async function getNews(id: string) {
   const sentences = await pool.query(`SELECT id,paragraph_index AS "paragraphIndex",sentence_index AS "sentenceIndex",source_text AS source,article_id || '-body' AS "sectionId"
     FROM sentences WHERE article_id=$1 ORDER BY paragraph_index,sentence_index`,[id]);
   const { paragraphs, ...metadata } = article;
-  return { ...metadata, ...(progress.rows[0] ?? { analysis_total:0,analysis_cached:0,analysis_pending:0,analysis_running:0,analysis_failed:0 }), content_kind:'news', exam_level:'NEWS', sections:[{ id:`${id}-body`, title:article.title,kind:'reading',paragraphs,questions:[] }], sentences:sentences.rows };
+  return { ...metadata, ...(progress.rows[0] ?? { analysis_total:0,analysis_cached:0,analysis_pending:0,analysis_running:0,analysis_failed:0 }), content_kind:'news', exam_level:'NEWS', sections:[{ id:`${id}-body`, title:article.title,kind:'reading',paragraphs:[article.title,...paragraphs],questions:[] }], sentences:sentences.rows };
 }

@@ -156,6 +156,7 @@ fi
 database_psql < db/migrations/017_analysis_runtime_settings.sql
 database_psql < db/migrations/018_analysis_admin_phase2.sql
 database_psql < db/migrations/040_restore_daily_news.sql
+database_psql < db/migrations/041_news_title_sentences.sql
 database_psql < db/migrations/019_analysis_news_priorities.sql
 database_psql < db/migrations/020_question_analysis.sql
 database_psql < db/migrations/021_analysis_priority_target.sql

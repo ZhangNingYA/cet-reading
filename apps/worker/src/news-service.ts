@@ -48,9 +48,13 @@ async function runBatch(slot: Date, supplement = false) {
           (id,batch_at,selection_kind,title,author,source_name,source_url,published_at,fetched_at,license_name,license_url,license_policy_url,paragraphs_json,content_hash,word_count,difficulty,difficulty_reason,topic,event_key,event_at,hotness_json,selection_reason)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
           [id,slot,pick.kind,article.title,article.author,article.source.name,article.url,article.publishedAt,article.fetchedAt,article.source.license,article.source.licenseUrl,article.source.policy,JSON.stringify(article.paragraphs),article.contentHash,article.wordCount,pick.difficulty,pick.difficultyReason,pick.topic,pick.eventKey.toLowerCase().trim(),pick.eventAt,JSON.stringify(evidence),pick.reason]);
+        await client.query(
+          'INSERT INTO sentences (id,article_id,paragraph_index,sentence_index,source_text) VALUES ($1,$2,0,0,$3)',
+          [`${id}-title`, id, article.title],
+        );
         for (const [paragraphIndex, paragraph] of article.paragraphs.entries()) {
           for (const [sentenceIndex, sentence] of splitNewsParagraph(paragraph).entries()) {
-            await client.query(`INSERT INTO sentences (id,article_id,paragraph_index,sentence_index,source_text) VALUES ($1,$2,$3,$4,$5)`, [`${id}-sentence-${paragraphIndex+1}-${sentenceIndex+1}`,id,paragraphIndex,sentenceIndex,sentence]);
+            await client.query(`INSERT INTO sentences (id,article_id,paragraph_index,sentence_index,source_text) VALUES ($1,$2,$3,$4,$5)`, [`${id}-sentence-${paragraphIndex+1}-${sentenceIndex+1}`,id,paragraphIndex+1,sentenceIndex,sentence]);
           }
         }
       }
