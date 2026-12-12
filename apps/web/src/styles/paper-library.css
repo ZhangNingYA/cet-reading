@@ -28,17 +28,14 @@
 .paper-year-topline { display: flex; align-items: center; gap: 12px; }
 .paper-year-topline::after { flex: 1; height: 1px; background: var(--line); content: ''; }
 .paper-library-page .paper-year-heading { color: var(--ink); font-family: var(--catalog-font); font-size: 20px; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; line-height: 1.4; letter-spacing: .015em; }
-.paper-library-page .paper-year-list { gap: 10px; }
-.paper-library-page .paper-month-group { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
-.paper-library-page .paper-month-group + .paper-month-group { margin: 0; padding: 8px 12px; border: 1px solid var(--line); }
-.paper-library-page .paper-month-heading { margin: 0; padding: 0; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 1.4; white-space: nowrap; }
-.paper-library-page .paper-month-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
-.paper-library-page .paper-year-list:has(> .paper-row) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
-.paper-library-page .paper-month-list:has(> .paper-row:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.paper-library-page .paper-month-list:has(> .paper-row:only-child), .paper-library-page .paper-year-list:has(> .paper-row:only-child) { grid-template-columns: minmax(0, 1fr); }
-.paper-library-page .paper-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; padding: 10px 16px; border: 0; border-radius: 5px; background: transparent; transition: color .16s, background .16s; }
-.paper-library-page .paper-row + .paper-row::before { top: 12px; bottom: 12px; left: 0; right: auto; width: 1px; height: auto; background: var(--line); opacity: 1; content: ''; pointer-events: none; }
-.paper-library-page .paper-row:hover, .paper-library-page .paper-row:focus-within { background: var(--accent-pale); }
+.paper-library-page .paper-year-list { gap: 0; }
+.paper-library-page .paper-month-group { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; gap: 12px; padding: 0; }
+.paper-library-page .paper-month-group + .paper-month-group { margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); }
+.paper-library-page .paper-month-heading { margin: 0; padding: 15px 0 0; color: var(--muted); font-size: 13px; font-weight: 400; line-height: 1.4; white-space: nowrap; }
+.paper-library-page .paper-month-list, .paper-library-page .paper-year-list:has(> .paper-row) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.paper-library-page .paper-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; padding: 10px 12px; border: 0; border-radius: 6px; background: transparent; transition: color .16s, background .16s; }
+.paper-library-page .paper-row + .paper-row { border-top: 1px solid var(--line); }
+.paper-library-page .paper-row:hover, .paper-library-page .paper-row:focus-visible { background: var(--paper-warm); }
 .paper-library-page .paper-row:focus-visible { outline-offset: -2px; }
 .paper-library-page .paper-row-copy { flex: 1; }
 .paper-library-page .paper-row-title { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.5; letter-spacing: .015em; }
@@ -84,10 +81,9 @@
   .paper-library-page .paper-list { gap: 24px; }
   .paper-library-page .paper-year { gap: 10px; }
   .paper-library-page .paper-year-heading { font-size: 20px; }
-  .paper-library-page .paper-month-group, .paper-library-page .paper-month-group + .paper-month-group { grid-template-columns: 30px minmax(0, 1fr); gap: 8px; padding: 6px 8px; }
-  .paper-library-page .paper-row { justify-content: center; gap: 4px; min-height: 56px; padding: 10px 4px; text-align: center; }
-  .paper-card-arrow { display: none; }
-  .paper-library-page .paper-row-meta { justify-content: center; }
+  .paper-library-page .paper-month-group, .paper-library-page .paper-month-group + .paper-month-group { grid-template-columns: 30px minmax(0, 1fr); gap: 8px; padding: 0; }
+  .paper-library-page .paper-month-group + .paper-month-group { margin-top: 8px; padding-top: 8px; }
+  .paper-library-page .paper-row { gap: 8px; min-height: 56px; padding: 10px 8px; text-align: left; }
   .paper-library-page .resume-card { gap: 8px; margin-bottom: 16px; padding-inline: 10px; }
   .paper-library-page .resume-card-copy { gap: 8px; }
   .paper-library-page .resume-card-actions { gap: 4px; }
