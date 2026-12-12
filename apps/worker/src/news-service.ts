@@ -2,12 +2,24 @@ import 'dotenv/config';
 import { Pool } from 'pg';
 import { readConfig } from '@cet-reading/contracts/config';
 import { NEWS_ARTICLES_PER_DAY, NEWS_ARTICLES_PER_SLOT, NEWS_HOURS, newsDay, newsSlot, nextNewsSlot, readNewsConfig, splitNewsParagraph } from '@cet-reading/contracts/news';
-import { loadCandidates, digest } from './news-sources.js';
+import { loadCandidates, digest, type Candidate } from './news-sources.js';
 import { selectNews, validateNewsPicks } from './news-selector.js';
 
 const config = readConfig(); const news = readNewsConfig();
 const pool = new Pool({ connectionString: config.databaseUrl, max: 2 });
 let stopping = false;
+
+function sourceGroups(candidates: Candidate[], recent: Array<{ source_name?: string }>) {
+  const counts = new Map<string, number>();
+  for (const item of recent) counts.set(item.source_name || '', (counts.get(item.source_name || '') || 0) + 1);
+  const groups = new Map<string, Candidate[]>();
+  for (const candidate of candidates) groups.set(candidate.source.name, [...(groups.get(candidate.source.name) || []), candidate]);
+  return [...groups.entries()].sort((a, b) => {
+    const countDifference = (counts.get(a[0]) || 0) - (counts.get(b[0]) || 0);
+    if (countDifference) return countDifference;
+    return (b[1][0]?.source.priority || 0) - (a[1][0]?.source.priority || 0);
+  }).map(([, group]) => group);
+}
 
 async function backfillRecentNews() {
   if (!news.backfillDays) return;
@@ -48,7 +60,7 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
     console.log(`Collecting news batch ${slot.toISOString()} (Shanghai)`);
     try {
       const { candidates, failures } = await loadCandidates(selectionCutoff);
-      const recent = await client.query(`SELECT title,source_url,event_key,content_hash FROM news_articles WHERE status='published' ORDER BY batch_at DESC LIMIT 180`);
+      const recent = await client.query(`SELECT title,source_url,event_key,content_hash,source_name FROM news_articles WHERE status='published' ORDER BY batch_at DESC LIMIT 180`);
       const existing = await client.query('SELECT selection_kind FROM news_articles WHERE batch_at=$1',[slot]);
       const remaining = NEWS_ARTICLES_PER_SLOT-existing.rows.length;
       if (remaining <= 0) {
@@ -60,15 +72,30 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
       const fresh = candidates.filter(item => !urls.has(item.url));
       if (!fresh.length) throw new Error('No fresh licensed candidates: ' + failures.join('; '));
       const minimumArticleWords = selectionCutoff.getTime() === slot.getTime() ? 350 : 250;
-      const result = await selectNews(config, news.model, news.maxRounds, fresh, selectionCutoff, recent.rows, { total: remaining }, minimumArticleWords);
-      const selection = selectionCutoff.getTime() === slot.getTime() ? result.selection : {
-        ...result.selection,
-        selections: result.selection.selections.map(item => ({ ...item, kind: 'curated' as const, eventAt: null, evidenceIds: [] })),
-      };
-      const checked = validateNewsPicks(selection, result.articles, result.evidence, selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())));
-      const chosen = checked.chosen.filter(item => !hashes.has(item.article.contentHash)).slice(0,remaining);
+      let result: Awaited<ReturnType<typeof selectNews>> | undefined;
+      let selection: Awaited<ReturnType<typeof selectNews>>['selection'] | undefined;
+      let checked: ReturnType<typeof validateNewsPicks> | undefined;
+      let chosen: ReturnType<typeof validateNewsPicks>['chosen'] = [];
+      const rejected: string[] = [];
+      const audits: object[] = [];
+      for (const group of sourceGroups(fresh, recent.rows)) {
+        const current = await selectNews(config, news.model, news.maxRounds, group, selectionCutoff, recent.rows, { total: remaining }, minimumArticleWords);
+        const currentSelection = selectionCutoff.getTime() === slot.getTime() ? current.selection : {
+          ...current.selection,
+          selections: current.selection.selections.map(item => ({ ...item, kind: 'curated' as const, eventAt: null, evidenceIds: [] })),
+        };
+        const currentChecked = validateNewsPicks(currentSelection, current.articles, current.evidence, selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())));
+        result = current;
+        selection = currentSelection;
+        checked = currentChecked;
+        rejected.push(...currentChecked.rejected);
+        audits.push(...current.audit);
+        chosen = currentChecked.chosen.filter(item => !hashes.has(item.article.contentHash)).slice(0, remaining);
+        if (chosen.length >= remaining) break;
+      }
+      if (!result || !selection || !checked) throw new Error('No source group produced a news selection');
       const total = chosen.length+existing.rows.length;
-      const reasons = [result.selection.shortfall, ...checked.rejected, ...(chosen.length < remaining ? failures : [])].filter(Boolean);
+      const reasons = [selection.shortfall, ...rejected, ...(chosen.length < remaining ? failures : [])].filter(Boolean);
       if (total < NEWS_ARTICLES_PER_SLOT && !reasons.length) reasons.push('没有找到同时满足时效、授权和阅读难度要求的未收录文章。');
       await client.query('BEGIN');
       for (const { article, pick, evidence } of chosen) {
@@ -88,7 +115,7 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
         }
       }
       const previous = claimed.rows[0].audit_json;
-      const audit = { model:news.model, cutoff:selectionCutoff.toISOString(), batchAt:slot.toISOString(), candidateCount:fresh.length, failures, selection, rejected:checked.rejected, tools:result.audit };
+      const audit = { model:news.model, cutoff:selectionCutoff.toISOString(), batchAt:slot.toISOString(), candidateCount:fresh.length, failures, selection, rejected, tools:audits };
       await client.query(`UPDATE news_batches SET status=$2,finished_at=NOW(),reason=$3,audit_json=$4 WHERE scheduled_at=$1`, [slot,total>=NEWS_ARTICLES_PER_SLOT?'complete':'partial',total>=NEWS_ARTICLES_PER_SLOT?'':reasons.join('\n'),JSON.stringify({ ...audit, ...(supplement?{ priorRuns:[...(previous.priorRuns||[]),Object.fromEntries(Object.entries(previous).filter(([key])=>key!=='priorRuns'))] }: {}) })]);
       await client.query('COMMIT');
       console.log(JSON.stringify({ batch:slot.toISOString(), count:total, added:chosen.length, titles:chosen.map(item=>item.article.title), reason:total>=NEWS_ARTICLES_PER_SLOT?'':reasons.join('\n') }));
