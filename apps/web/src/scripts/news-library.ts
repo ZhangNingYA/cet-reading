@@ -50,11 +50,16 @@ function render() {
       group.append(element('h3','news-batch-heading',`${String(hour).padStart(2,'0')}:00`));
       const body=element('div','news-batch-body');
       for(const article of entries) {
-      const link=element('a','news-row'); link.href=`?article=${encodeURIComponent(article.id)}`;
-      const title=element('h3','news-row-title',article.title); title.lang='en';
+      const link=element('a','news-card'); link.href=`?article=${encodeURIComponent(article.id)}`;
+      const topline=element('div','news-card-topline');
+      topline.append(element('span','news-card-kind',article.selection_kind==='hot'?'热点':'阅读'),element('span','news-card-arrow','↗'));
+      const title=element('h3','news-card-title',article.title); title.lang='en';
+      const topic=element('p','news-card-topic',article.topic);
+      const meta=element('p','news-card-meta',`${article.source_name} · ${difficulty(article.difficulty)} · ${article.word_count.toLocaleString()} 词`);
       const progress=progressText(article);
-      const meta=element('p','news-row-meta',`${article.selection_kind==='hot'?'热点':'阅读'} · ${article.topic} · ${article.source_name} · ${difficulty(article.difficulty)} · ${article.word_count.toLocaleString()} 词${progress?` · ${progress}`:''}`);
-      link.append(title,meta); link.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();void openArticle(article.id,true);}); body.append(link);
+      link.append(topline,title,topic,meta);
+      if(progress) link.append(element('p','news-card-progress',progress));
+      link.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();void openArticle(article.id,true);}); body.append(link);
       }
       if(batch?.status==='running') body.append(element('p','news-batch-note','正在选取文章…'));
       else if(!entries.length)body.append(element('p','news-batch-note',new Date(slot)>new Date()?'待更新':'暂无文章'));

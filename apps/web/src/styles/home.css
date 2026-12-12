@@ -22,9 +22,6 @@
 .home-entry-label { font-size: 21px; font-weight: 450; letter-spacing: -.025em; transition: color .18s; }
 .home-entry-meta { display: grid; justify-items: end; gap: 2px; min-width: 0; margin-left: auto; }
 .home-entry-note { color: var(--muted); font-size: 12px; line-height: 1.6; text-align: right; }
-.home-entry-countdown { display: inline-flex; align-items: baseline; gap: 4px; color: var(--accent-deep); font-size: 11px; line-height: 1.4; white-space: nowrap; }
-.home-entry-countdown > span:first-child { color: var(--quiet); }
-.home-entry-countdown strong { font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .home-entry-arrow { color: var(--quiet); font-size: 20px; line-height: 1; transition: color .18s, transform .18s; }
 .home-page .section-entry:hover .home-entry-label, .home-page .section-entry:hover .home-entry-arrow { color: var(--accent); }
 .home-page .section-entry:hover .home-entry-arrow { transform: translate(2px, -2px); }
@@ -42,8 +39,6 @@
   .home-page .section-entry { gap: 12px; min-height: 74px; }
   .home-entry-label { font-size: 19px; }
   .home-entry-note { font-size: 11px; }
-  .home-entry-countdown { font-size: 10px; }
-  .home-entry-countdown strong { font-size: 13px; }
   .home-entry-arrow { font-size: 18px; }
 }
 
