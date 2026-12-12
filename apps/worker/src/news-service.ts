@@ -85,12 +85,17 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
           selections: current.selection.selections.map(item => ({ ...item, kind: 'curated' as const, eventAt: null, evidenceIds: [] })),
         };
         const currentChecked = validateNewsPicks(currentSelection, current.articles, current.evidence, selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())));
+        const curatedFallback = currentSelection.selections.some(item => item.kind === 'hot') ? {
+          ...currentSelection,
+          selections: currentSelection.selections.map(item => ({ ...item, kind: 'curated' as const, eventAt: null, evidenceIds: [] })),
+        } : currentSelection;
+        const fallbackChecked = currentChecked.chosen.length ? currentChecked : validateNewsPicks(curatedFallback, current.articles, current.evidence, selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())));
         result = current;
-        selection = currentSelection;
-        checked = currentChecked;
-        rejected.push(...currentChecked.rejected);
+        selection = fallbackChecked.chosen.length ? curatedFallback : currentSelection;
+        checked = fallbackChecked;
+        rejected.push(...fallbackChecked.rejected);
         audits.push(...current.audit);
-        chosen = currentChecked.chosen.filter(item => !hashes.has(item.article.contentHash)).slice(0, remaining);
+        chosen = fallbackChecked.chosen.filter(item => !hashes.has(item.article.contentHash)).slice(0, remaining);
         if (chosen.length >= remaining) break;
       }
       if (!result || !selection || !checked) throw new Error('No source group produced a news selection');
@@ -150,8 +155,9 @@ if (args[0] === '--slot') {
       for (const hour of NEWS_HOURS) {
         const slot = newsSlot(newsDay(now),hour); if (slot > now || stopping) continue;
         const row = recorded.get(slot.toISOString());
-        if (row && (['complete','partial'].includes(row.status) || row.attempts>=3 || (row.status==='failed' && now.getTime()-new Date(row.finished_at).getTime()<120000))) continue;
-        try { await runBatch(slot); } catch (error) { console.error(error instanceof Error ? error.message : 'News collection failed'); }
+        if (row?.status === 'complete' || row?.attempts >= 3) continue;
+        if (row?.finished_at && now.getTime() - new Date(row.finished_at).getTime() < 120000) continue;
+        try { await runBatch(slot, row?.status === 'partial'); } catch (error) { console.error(error instanceof Error ? error.message : 'News collection failed'); }
       }
       if (!stopping) await new Promise<void>(resolve=>{ releaseWait=resolve; wake=setTimeout(resolve,15000); });
     }
