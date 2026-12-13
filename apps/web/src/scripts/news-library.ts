@@ -1,9 +1,11 @@
 import { mountIntensive } from './intensive-reader';
+import { createReadingProgressStore, type ReadingProgress } from './reading-progress';
 
 const node = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const library = node<HTMLElement>('news-library'); const reader = node<HTMLElement>('news-reader');
 const list = node<HTMLElement>('news-list'); const status = node<HTMLElement>('news-status');
 const search = node<HTMLInputElement>('news-search'); const more = node<HTMLButtonElement>('news-more'); const retry = node<HTMLButtonElement>('news-retry');
+const resume = node<HTMLElement>('news-resume'); const resumeLink = node<HTMLButtonElement>('news-resume-link');
 const apiBase = library.dataset.apiBase || '';
 type Progress = { analysis_total?:number; analysis_cached?:number; analysis_pending?:number; analysis_running?:number; analysis_failed?:number };
 type Editorial = { edited:boolean; note:string };
@@ -12,6 +14,7 @@ type Article = Summary & Parameters<typeof mountIntensive>[0] & { author:string;
 type Batch = { scheduled_at:string; status:string };
 let articles: Summary[] = []; let batches: Batch[] = []; let cursor: string | null = null;
 const scheduledHours = [6,11,15];
+const progressStore = createReadingProgressStore(apiBase, 'news');
 let dispose: (()=>void) | undefined; let viewRequest=0; let activeArticleId:string|null=null;
 const date = (time: string, options: Intl.DateTimeFormatOptions = {}) => new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',...options}).format(new Date(time));
 const difficulty = (value:string) => ({ CET6:'六级',NEEP:'考研',advanced:'进阶' }[value] || value);
@@ -26,13 +29,41 @@ function progressText(value: Progress, empty = '') {
   const percentage=((cached/total)*100).toFixed(1);
   return `精读缓存 ${cached}/${total}（${percentage}%）${states.length?` · ${states.join(' · ')}`:''}`;
 }
+function progressTime(value: ReadingProgress) {
+  if (!value.updatedAt) return '';
+  const parsed = new Date(value.updatedAt);
+  if (Number.isNaN(parsed.valueOf())) return '';
+  return new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(parsed);
+}
+function renderResume() {
+  const progress = progressStore.read();
+  if (!progress?.itemId) { resume.hidden=true; return; }
+  const article = articles.find(item=>item.id===progress.itemId);
+  node('news-resume-title').textContent=article?.title||'上一篇新闻';
+  const location = [progress.sectionTitle, progress.sentenceNumber ? `第 ${progress.sentenceNumber} 句` : ''].filter(Boolean).join(' · ');
+  const time = progressTime(progress);
+  node('news-resume-meta').textContent=[location,time].filter(Boolean).join(' · ')||'继续阅读';
+  node('news-resume-preview').textContent=progress.sentencePreview ? `“${progress.sentencePreview}”` : '';
+  resume.hidden=false;
+}
+function savePosition(article: Article, sectionId: string, sentenceId?: string) {
+  const section = article.sections.find(item=>item.id===sectionId);
+  const sentence = sentenceId ? article.sentences.find(item=>item.id===sentenceId && item.sectionId===sectionId) : undefined;
+  progressStore.save({
+    itemId: article.id, mode:'intensive', sectionId,
+    ...(section?.title ? {sectionTitle:section.title} : {}),
+    ...(sentence ? {sentenceId:sentence.id, sentenceNumber:sentence.sentenceIndex+1, sentencePreview:sentence.source} : {}),
+    updatedAt:Date.now(),
+  });
+  renderResume();
+}
 async function json(path:string) {
   const response=await fetch(`${apiBase}${path}`,{signal:AbortSignal.timeout(15000)});
   if(!response.ok) throw new Error('request failed'); return response.json();
 }
 function render() {
   const query=search.value.trim().toLowerCase(); const visible=articles.filter(item=>`${item.title} ${item.topic} ${item.source_name}`.toLowerCase().includes(query));
-  list.replaceChildren(); list.setAttribute('aria-busy','false'); node('news-count').textContent=visible.length?`${visible.length} 篇`:'';
+  list.replaceChildren(); list.setAttribute('aria-busy','false'); node('news-count').textContent=visible.length?`${visible.length} 篇`:''; renderResume();
   const dayKey=(time:string)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(time));
   const days=[...new Set(batches.map(batch=>dayKey(batch.scheduled_at)))].sort().reverse();
   for(const day of days) {
@@ -78,13 +109,14 @@ async function load(older=false) {
   } catch { status.textContent='文章加载失败，请重试。';status.classList.remove('sr-only');retry.hidden=false;list.setAttribute('aria-busy','false'); }
   finally { more.disabled=false; }
 }
-async function openArticle(id:string,writeHistory=false) {
+async function openArticle(id:string,writeHistory=false,resumePosition=false) {
   const request=++viewRequest;dispose?.();dispose=undefined;
   if(writeHistory) history.pushState({},'',`?article=${encodeURIComponent(id)}`);
   status.textContent='正在加载文章…'; status.classList.remove('sr-only');
   try {
     const article:Article=await json(`/api/news/${encodeURIComponent(id)}`); if(request!==viewRequest)return;
     activeArticleId=id;
+    const saved = resumePosition && progressStore.read()?.itemId===id ? progressStore.read() : null;
     library.hidden=true;reader.hidden=false;document.body.classList.add('reader-page');
     node('news-title').textContent=article.title;
     node('news-meta').textContent=`${article.selection_kind==='hot'?'热点':'阅读'} · ${article.topic} · ${difficulty(article.difficulty)} · ${article.word_count.toLocaleString()} 词 · ${date(article.published_at)}`;
@@ -97,8 +129,8 @@ async function openArticle(id:string,writeHistory=false) {
     sourceLine.append(source,document.createTextNode(' · 授权：'),license);
     attribution.append(sourceLine,element('p','news-editorial-line',`选用原因：${article.selection_reason}`),element('p','news-editorial-line',`编辑处理：${article.editorial.note}`));
     const content=node('news-content');content.replaceChildren();
-    dispose=mountIntensive(article,apiBase,content,{analysisPath:`/api/news/${encodeURIComponent(id)}/analyses`,hideNavigation:true});
-    node('news-title').focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
+    dispose=mountIntensive(article,apiBase,content,{analysisPath:`/api/news/${encodeURIComponent(id)}/analyses`,hideNavigation:true,initialSectionId:saved?.sectionId,initialSentenceId:saved?.sentenceId,onPositionChange:(sectionId,sentenceId)=>savePosition(article,sectionId,sentenceId)});
+    node('news-title').focus({preventScroll:true});if(!saved)window.scrollTo({top:0,behavior:'instant'});
   } catch { if(request!==viewRequest)return;showList(false);status.textContent='文章暂时无法加载，请返回列表重试。';status.classList.remove('sr-only'); }
 }
 function showList(writeHistory=true) {
@@ -129,5 +161,7 @@ async function refreshProgress() {
   }
 }
 function restore() {const id=new URL(location.href).searchParams.get('article');if(id)void openArticle(id);else showList(false);}
+resumeLink.addEventListener('click',()=>{const progress=progressStore.read();if(progress?.itemId)void openArticle(progress.itemId,true,true);});
 node('news-back').addEventListener('click',()=>showList());search.addEventListener('input',render);more.addEventListener('click',()=>void load(true));retry.addEventListener('click',()=>void load());
 window.addEventListener('popstate',restore);void load();restore();setInterval(()=>{void refreshProgress();},10_000);
+void progressStore.load().then(()=>renderResume());
