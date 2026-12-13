@@ -22,20 +22,23 @@ function sourceGroups(candidates: Candidate[], recent: Array<{ source_name?: str
 }
 
 async function backfillRecentNews() {
-  if (!news.backfillDays) return;
+  const replacements = await pool.query(`SELECT scheduled_at FROM news_batches
+    WHERE status='partial' AND reason='学习材料调整，待补充替换文章' ORDER BY scheduled_at`);
+  if (!news.backfillDays && !replacements.rowCount) return;
   const now = new Date();
   const today = newsDay(now);
-  const slots: Date[] = [];
+  const recentSlots: Date[] = [];
   for (let offset = 0; offset <= news.backfillDays; offset += 1) {
     const day = newsDay(new Date(Date.parse(`${today}T00:00:00+08:00`) - offset * 86400000));
     for (const hour of NEWS_HOURS) {
       const slot = newsSlot(day, hour);
-      if (slot <= now) slots.push(slot);
+      if (slot <= now) recentSlots.push(slot);
     }
   }
-  slots.sort((a, b) => b.getTime() - a.getTime());
-  slots.splice(NEWS_ARTICLES_PER_DAY * news.backfillDays);
-  slots.reverse();
+  recentSlots.sort((a, b) => b.getTime() - a.getTime());
+  recentSlots.splice(NEWS_ARTICLES_PER_DAY * news.backfillDays);
+  const slots = [...new Map([...recentSlots, ...replacements.rows.map(row => new Date(row.scheduled_at))]
+    .map(slot => [slot.toISOString(), slot])).values()].sort((a, b) => a.getTime() - b.getTime());
   for (let pass = 0; pass < 2; pass += 1) {
     for (const slot of slots) {
       if (stopping) return;
@@ -61,7 +64,7 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
     try {
       const { candidates, failures } = await loadCandidates(selectionCutoff);
       const recent = await client.query(`SELECT title,source_url,event_key,content_hash,source_name,word_count,difficulty,study_profile FROM news_articles WHERE status='published' ORDER BY batch_at DESC LIMIT 180`);
-      const existing = await client.query('SELECT selection_kind FROM news_articles WHERE batch_at=$1',[slot]);
+      const existing = await client.query("SELECT selection_kind FROM news_articles WHERE batch_at=$1 AND status='published'",[slot]);
       const remaining = NEWS_ARTICLES_PER_SLOT-existing.rows.length;
       if (remaining <= 0) {
         await client.query(`UPDATE news_batches SET status='complete',finished_at=NOW(),reason='' WHERE scheduled_at=$1`,[slot]);
