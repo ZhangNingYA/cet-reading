@@ -76,6 +76,7 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
       const fresh = candidates.filter(item => !urls.has(item.url));
       if (!fresh.length) throw new Error('No fresh licensed candidates: ' + failures.join('; '));
       const minimumArticleWords = 400;
+      const maximumArticleWords = supplement ? 2200 : 1800;
       let result: Awaited<ReturnType<typeof selectNews>> | undefined;
       let selection: Awaited<ReturnType<typeof selectNews>>['selection'] | undefined;
       let checked: ReturnType<typeof validateNewsPicks> | undefined;
@@ -85,7 +86,7 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
       for (const group of sourceGroups(fresh, recent.rows)) {
         let current: Awaited<ReturnType<typeof selectNews>>;
         try {
-          current = await selectNews(config, news.model, news.maxRounds, group, selectionCutoff, recent.rows, { total: remaining }, minimumArticleWords);
+          current = await selectNews(config, news.model, news.maxRounds, group, selectionCutoff, recent.rows, { total: remaining }, minimumArticleWords, maximumArticleWords);
         } catch (error) {
           const sourceName = group[0]?.source.name || '未知来源';
           rejected.push(`${sourceName}: ${error instanceof Error ? error.message : '来源文章读取失败'}`);
@@ -95,12 +96,12 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
           ...current.selection,
           selections: current.selection.selections.map(item => ({ ...item, kind: 'curated' as const, eventAt: null, evidenceIds: [] })),
         };
-        const currentChecked = validateNewsPicks(currentSelection, current.articles, current.evidence, selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())));
+        const currentChecked = validateNewsPicks(currentSelection, current.articles, current.evidence, selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())), maximumArticleWords);
         const curatedFallback = currentSelection.selections.some(item => item.kind === 'hot') ? {
           ...currentSelection,
           selections: currentSelection.selections.map(item => ({ ...item, kind: 'curated' as const, eventAt: null, evidenceIds: [] })),
         } : currentSelection;
-        const fallbackChecked = currentChecked.chosen.length ? currentChecked : validateNewsPicks(curatedFallback, current.articles, current.evidence, selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())));
+        const fallbackChecked = currentChecked.chosen.length ? currentChecked : validateNewsPicks(curatedFallback, current.articles, current.evidence, selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())), maximumArticleWords);
         result = current;
         selection = fallbackChecked.chosen.length ? curatedFallback : currentSelection;
         checked = fallbackChecked;
