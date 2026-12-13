@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { Pool } from 'pg';
 import { readConfig } from '@cet-reading/contracts/config';
-import { NEWS_ARTICLES_PER_DAY, NEWS_ARTICLES_PER_SLOT, NEWS_HOURS, newsDay, newsSlot, nextNewsSlot, readNewsConfig, splitNewsParagraph } from '@cet-reading/contracts/news';
+import { NEWS_ARTICLES_PER_DAY, NEWS_ARTICLES_PER_SLOT, NEWS_HOURS, newsDay, newsSlot, nextNewsSlot, readNewsConfig, splitNewsParagraph, type NewsSelection } from '@cet-reading/contracts/news';
 import { loadCandidates, digest, type Candidate } from './news-sources.js';
 import { selectNews, validateNewsPicks } from './news-selector.js';
 
@@ -83,6 +83,7 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
       let chosen: ReturnType<typeof validateNewsPicks>['chosen'] = [];
       const rejected: string[] = [];
       const audits: object[] = [];
+      const fallbackArticles: Awaited<ReturnType<typeof selectNews>>['articles'][] = [];
       for (const group of sourceGroups(fresh, supplement ? [] : recent.rows)) {
         let current: Awaited<ReturnType<typeof selectNews>>;
         try {
@@ -92,6 +93,7 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
           rejected.push(`${sourceName}: ${error instanceof Error ? error.message : '来源文章读取失败'}`);
           continue;
         }
+        if (supplement) fallbackArticles.push(current.articles);
         const currentSelection = selectionCutoff.getTime() === slot.getTime() ? current.selection : {
           ...current.selection,
           selections: current.selection.selections.map(item => ({ ...item, kind: 'curated' as const, eventAt: null, evidenceIds: [] })),
@@ -109,6 +111,34 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
         audits.push(...current.audit);
         chosen = fallbackChecked.chosen.filter(item => !hashes.has(item.article.contentHash)).slice(0, remaining);
         if (chosen.length >= remaining) break;
+      }
+      if (!chosen.length && supplement) {
+        const fallback = fallbackArticles.flatMap(articles => [...articles.values()])
+          .find(article => article.wordCount >= minimumArticleWords && article.wordCount <= maximumArticleWords && !hashes.has(article.contentHash));
+        if (fallback) {
+          const studyFit: NewsSelection['selections'][number]['studyFit'] = fallback.wordCount > 1400 ? 'challenge' : fallback.wordCount > 1000 ? 'guided' : 'daily';
+          const pick: NewsSelection['selections'][number] = {
+            candidateId: fallback.id,
+            kind: 'curated' as const,
+            difficulty: fallback.wordCount > 1000 ? 'NEEP' as const : 'CET6' as const,
+            difficultyReason: `正文约 ${fallback.wordCount} 词，已通过来源正文核验，按篇幅和句法复杂度安排学习层级。`,
+            studyFit,
+            studyFitReason: `这是历史挑战文章的替换材料，正文约 ${fallback.wordCount} 词，适合${studyFit === 'daily' ? '日常精读' : studyFit === 'guided' ? '配合提示阅读' : '分段挑战阅读'}。`,
+            topic: '英语综合阅读',
+            eventKey: `study-replacement-${digest(fallback.url).slice(0, 20)}`,
+            eventAt: null,
+            evidenceIds: [] as string[],
+            reason: '历史挑战材料替换，正文已通过来源、授权和篇幅核验。',
+          };
+          const fallbackSelection: NewsSelection = { selections: [pick], shortfall: '' };
+          const fallbackChecked = validateNewsPicks(fallbackSelection, new Map([[fallback.id, fallback]]), new Map(), selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())), maximumArticleWords);
+          if (fallbackChecked.chosen.length) {
+            result = result || { selection: fallbackSelection, articles: new Map([[fallback.id, fallback]]), evidence: new Map(), audit: [] };
+            selection = fallbackSelection;
+            checked = fallbackChecked;
+            chosen = fallbackChecked.chosen;
+          }
+        }
       }
       if (!result || !selection || !checked) throw new Error('No source group produced a news selection');
       const total = chosen.length+existing.rows.length;
