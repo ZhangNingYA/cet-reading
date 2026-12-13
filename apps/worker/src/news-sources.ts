@@ -66,7 +66,7 @@ function editorialParagraphs(html: string, source: NewsSource) {
 
 function selectExcerpt(paragraphs: string[]) {
   if (paragraphs.length <= 5) return paragraphs;
-  const limit = Math.min(7, paragraphs.length - 1);
+  const limit = Math.min(12, paragraphs.length - 1);
   const selected: string[] = [];
   for (const paragraph of paragraphs.slice(0, limit)) {
     selected.push(paragraph);
