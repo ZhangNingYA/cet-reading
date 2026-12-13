@@ -19,6 +19,15 @@ test('each daily news slot accepts one selected article',()=>{
   assert.equal(NewsSelectionSchema.safeParse({selections:[pick],shortfall:''}).success,true);
   assert.equal(NewsSelectionSchema.safeParse({selections:[pick,{...pick,candidateId:'c2',eventKey:'another-event'}],shortfall:''}).success,false);
 });
+test('study profiles keep routine articles within a readable length range',()=>{
+  const routine={...pick,kind:'curated',eventAt:null,evidenceIds:[],studyFit:'daily'};
+  const long={...article,wordCount:1200};
+  assert.equal(validate([routine],undefined,new Map()).chosen.length,1);
+  assert.equal(validate([routine],new Map([['c1',long]]),new Map()).chosen.length,0);
+  assert.equal(validate([{...routine,studyFit:'guided'}],new Map([['c1',{...article,wordCount:1500}]]),new Map()).chosen.length,0);
+  assert.equal(validate([{...routine,studyFit:'challenge'}],new Map([['c1',{...article,wordCount:1800}]]),new Map()).chosen.length,1);
+  assert.equal(validate([{...routine,studyFit:'challenge'}],new Map([['c1',{...article,wordCount:1801}]]),new Map()).chosen.length,0);
+});
 
 test('news slots use Shanghai time and roll over after the daily 15:00 slot',()=>{
   assert.equal(newsDay(new Date('2026-10-08T16:01:00Z')),'2026-10-09');

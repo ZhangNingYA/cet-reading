@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS news_articles (
   word_count INTEGER NOT NULL CHECK (word_count > 0),
   difficulty TEXT NOT NULL CHECK (difficulty IN ('CET6', 'NEEP', 'advanced')),
   difficulty_reason TEXT NOT NULL,
+  study_profile TEXT NOT NULL DEFAULT 'guided' CHECK (study_profile IN ('daily', 'guided', 'challenge')),
+  study_reason TEXT NOT NULL DEFAULT '',
   topic TEXT NOT NULL,
   event_key TEXT NOT NULL,
   event_at TIMESTAMPTZ,

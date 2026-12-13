@@ -170,6 +170,7 @@ database_psql < db/migrations/025_analysis_backfill_retries.sql
 database_psql < db/migrations/026_reading_progress.sql
 database_psql < db/migrations/043_restore_news_reading_progress.sql
 database_psql < db/migrations/044_sentence_chat.sql
+database_psql < db/migrations/045_news_study_profiles.sql
 database_psql < db/migrations/027_analysis_request_traces.sql
 database_psql < db/migrations/028_approval_foundation.sql
 database_psql < db/migrations/029_approval_result_body.sql

@@ -9,7 +9,8 @@ const resume = node<HTMLElement>('news-resume'); const resumeLink = node<HTMLBut
 const apiBase = library.dataset.apiBase || '';
 type Progress = { analysis_total?:number; analysis_cached?:number; analysis_pending?:number; analysis_running?:number; analysis_failed?:number };
 type Editorial = { edited:boolean; note:string };
-type Summary = Progress & { id:string; title:string; source_name:string; batch_at:string; published_at:string; selection_kind:string; topic:string; difficulty:string; word_count:number };
+type StudyFit = 'daily'|'guided'|'challenge';
+type Summary = Progress & { id:string; title:string; source_name:string; batch_at:string; published_at:string; selection_kind:string; topic:string; difficulty:string; word_count:number; study_profile:StudyFit; study_reason:string };
 type Article = Summary & Parameters<typeof mountIntensive>[0] & { author:string; source_url:string; license_name:string; license_url:string; selection_reason:string; editorial:Editorial; paragraphs:string[] };
 type Batch = { scheduled_at:string; status:string };
 let articles: Summary[] = []; let batches: Batch[] = []; let cursor: string | null = null;
@@ -18,6 +19,7 @@ const progressStore = createReadingProgressStore(apiBase, 'news');
 let dispose: (()=>void) | undefined; let viewRequest=0; let activeArticleId:string|null=null;
 const date = (time: string, options: Intl.DateTimeFormatOptions = {}) => new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',...options}).format(new Date(time));
 const difficulty = (value:string) => ({ CET6:'六级',NEEP:'考研',advanced:'进阶' }[value] || value);
+const studyFit = (value:string) => ({ daily:'日常精读',guided:'辅助阅读',challenge:'进阶挑战' }[value] || '辅助阅读');
 function element<K extends keyof HTMLElementTagNameMap>(tag:K,className:string,text?:string) { const el=document.createElement(tag); el.className=className; if(text!==undefined) el.textContent=text; return el; }
 function progressText(value: Progress, empty = '') {
   const total=Number(value.analysis_total??0); const cached=Math.min(total,Number(value.analysis_cached??0));
@@ -87,7 +89,7 @@ function render() {
       for(const article of entries) {
       const link=element('a','news-card'); link.href=`?article=${encodeURIComponent(article.id)}`;
       const topline=element('div','news-card-topline');
-      topline.append(element('span','news-card-kind',article.selection_kind==='hot'?'热点':'阅读'),element('span','news-card-arrow','↗'));
+      topline.append(element('span','news-card-kind',article.selection_kind==='hot'?'热点':'阅读'),element('span',`news-card-study news-card-study-${article.study_profile}`,studyFit(article.study_profile)),element('span','news-card-arrow','↗'));
       const title=element('h3','news-card-title',article.title); title.lang='en';
       const topic=element('p','news-card-topic',article.topic);
       const meta=element('p','news-card-meta',`${article.source_name} · ${difficulty(article.difficulty)} · ${article.word_count.toLocaleString()} 词`);
@@ -123,7 +125,7 @@ async function openArticle(id:string,writeHistory=false,resumePosition=false) {
     const saved = resumePosition && progressStore.read()?.itemId===id ? progressStore.read() : null;
     library.hidden=true;reader.hidden=false;document.body.classList.add('reader-page');
     node('news-title').textContent=article.title;
-    node('news-meta').textContent=`${article.selection_kind==='hot'?'热点':'阅读'} · ${article.topic} · ${difficulty(article.difficulty)} · ${article.word_count.toLocaleString()} 词 · ${date(article.published_at)}`;
+    node('news-meta').textContent=`${article.selection_kind==='hot'?'热点':'阅读'} · ${studyFit(article.study_profile)} · ${article.topic} · ${difficulty(article.difficulty)} · ${article.word_count.toLocaleString()} 词 · ${date(article.published_at)}`;
     node<HTMLElement>('news-analysis-status').textContent=progressText(article,'精读缓存暂未开始');
     const attribution=node('news-attribution'); attribution.replaceChildren();
     const sourceLine=element('p','news-editorial-line');
@@ -131,7 +133,7 @@ async function openArticle(id:string,writeHistory=false,resumePosition=false) {
     const source=element('a','',article.source_name);source.href=article.source_url;source.target='_blank';source.rel='noopener noreferrer';
     const license=element('a','',article.license_name);license.href=article.license_url;license.target='_blank';license.rel='noopener noreferrer';
     sourceLine.append(source,document.createTextNode(' · 授权：'),license);
-    attribution.append(sourceLine,element('p','news-editorial-line',`选用原因：${article.selection_reason}`),element('p','news-editorial-line',`编辑处理：${article.editorial.note}`));
+    attribution.append(sourceLine,element('p','news-editorial-line',`学习定位：${studyFit(article.study_profile)} · ${article.study_reason}`),element('p','news-editorial-line',`选用原因：${article.selection_reason}`),element('p','news-editorial-line',`编辑处理：${article.editorial.note}`));
     const content=node('news-content');content.replaceChildren();
     dispose=mountIntensive(article,apiBase,content,{analysisPath:`/api/news/${encodeURIComponent(id)}/analyses`,hideNavigation:true,initialSectionId:saved?.sectionId,initialSentenceId:saved?.sentenceId,onPositionChange:(sectionId,sentenceId)=>savePosition(article,sectionId,sentenceId)});
     node('news-title').focus({preventScroll:true});if(!saved)window.scrollTo({top:0,behavior:'instant'});

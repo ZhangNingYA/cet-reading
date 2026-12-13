@@ -60,7 +60,7 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
     console.log(`Collecting news batch ${slot.toISOString()} (Shanghai)`);
     try {
       const { candidates, failures } = await loadCandidates(selectionCutoff);
-      const recent = await client.query(`SELECT title,source_url,event_key,content_hash,source_name FROM news_articles WHERE status='published' ORDER BY batch_at DESC LIMIT 180`);
+      const recent = await client.query(`SELECT title,source_url,event_key,content_hash,source_name,word_count,difficulty,study_profile FROM news_articles WHERE status='published' ORDER BY batch_at DESC LIMIT 180`);
       const existing = await client.query('SELECT selection_kind FROM news_articles WHERE batch_at=$1',[slot]);
       const remaining = NEWS_ARTICLES_PER_SLOT-existing.rows.length;
       if (remaining <= 0) {
@@ -71,7 +71,7 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
       const urls = new Set(allUrls.rows.map(item => item.source_url)); const hashes = new Set(allUrls.rows.map(item => item.content_hash));
       const fresh = candidates.filter(item => !urls.has(item.url));
       if (!fresh.length) throw new Error('No fresh licensed candidates: ' + failures.join('; '));
-      const minimumArticleWords = selectionCutoff.getTime() === slot.getTime() ? 350 : 250;
+      const minimumArticleWords = 400;
       let result: Awaited<ReturnType<typeof selectNews>> | undefined;
       let selection: Awaited<ReturnType<typeof selectNews>>['selection'] | undefined;
       let checked: ReturnType<typeof validateNewsPicks> | undefined;
@@ -79,7 +79,14 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
       const rejected: string[] = [];
       const audits: object[] = [];
       for (const group of sourceGroups(fresh, recent.rows)) {
-        const current = await selectNews(config, news.model, news.maxRounds, group, selectionCutoff, recent.rows, { total: remaining }, minimumArticleWords);
+        let current: Awaited<ReturnType<typeof selectNews>>;
+        try {
+          current = await selectNews(config, news.model, news.maxRounds, group, selectionCutoff, recent.rows, { total: remaining }, minimumArticleWords);
+        } catch (error) {
+          const sourceName = group[0]?.source.name || '未知来源';
+          rejected.push(`${sourceName}: ${error instanceof Error ? error.message : '来源文章读取失败'}`);
+          continue;
+        }
         const currentSelection = selectionCutoff.getTime() === slot.getTime() ? current.selection : {
           ...current.selection,
           selections: current.selection.selections.map(item => ({ ...item, kind: 'curated' as const, eventAt: null, evidenceIds: [] })),
@@ -106,9 +113,9 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
       for (const { article, pick, evidence } of chosen) {
         const id = `news-${digest(article.url).slice(0,20)}`;
         await client.query(`INSERT INTO news_articles
-          (id,batch_at,selection_kind,title,author,source_name,source_url,published_at,fetched_at,license_name,license_url,license_policy_url,paragraphs_json,content_hash,word_count,difficulty,difficulty_reason,topic,event_key,event_at,hotness_json,selection_reason)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
-          [id,slot,pick.kind,article.title,article.author,article.source.name,article.url,article.publishedAt,article.fetchedAt,article.source.license,article.source.licenseUrl,article.source.policy,JSON.stringify(article.paragraphs),article.contentHash,article.wordCount,pick.difficulty,pick.difficultyReason,pick.topic,pick.eventKey.toLowerCase().trim(),pick.eventAt,JSON.stringify(evidence),pick.reason]);
+          (id,batch_at,selection_kind,title,author,source_name,source_url,published_at,fetched_at,license_name,license_url,license_policy_url,paragraphs_json,content_hash,word_count,difficulty,difficulty_reason,study_profile,study_reason,topic,event_key,event_at,hotness_json,selection_reason)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)`,
+          [id,slot,pick.kind,article.title,article.author,article.source.name,article.url,article.publishedAt,article.fetchedAt,article.source.license,article.source.licenseUrl,article.source.policy,JSON.stringify(article.paragraphs),article.contentHash,article.wordCount,pick.difficulty,pick.difficultyReason,pick.studyFit,pick.studyFitReason,pick.topic,pick.eventKey.toLowerCase().trim(),pick.eventAt,JSON.stringify(evidence),pick.reason]);
         await client.query(
           'INSERT INTO sentences (id,article_id,paragraph_index,sentence_index,source_text) VALUES ($1,$2,0,0,$3)',
           [`${id}-title`, id, article.title],

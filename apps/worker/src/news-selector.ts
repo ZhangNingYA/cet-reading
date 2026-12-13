@@ -24,6 +24,10 @@ export function validateNewsPicks(selection: NewsSelection, articles: Map<string
     const article = articles.get(pick.candidateId);
     const fail = (reason: string) => rejected.push(`${article?.title || pick.candidateId}: ${reason}`);
     if (!article) { fail('AI 未读取或未能核验完整正文'); continue; }
+    const studyFit = pick.studyFit || 'guided';
+    if (studyFit === 'daily' && (article.wordCount < 400 || article.wordCount > 1000)) { fail('日常材料应为 400–1000 词'); continue; }
+    if (studyFit === 'guided' && article.wordCount > 1400) { fail('辅助材料不应超过 1400 词'); continue; }
+    if (article.wordCount > 1800) { fail('文章超过 1800 词上限'); continue; }
     if (used.has(article.url) || hashes.has(article.contentHash) || events.has(pick.eventKey.toLowerCase().trim())) { fail('重复正文或事件'); continue; }
     const proofs = [...new Set(pick.evidenceIds)].map(id => evidence.get(id)).filter((item): item is Evidence => Boolean(item));
     if (pick.kind === 'hot') {
@@ -36,10 +40,10 @@ export function validateNewsPicks(selection: NewsSelection, articles: Map<string
   return { chosen, rejected };
 }
 
-export async function selectNews(config: RuntimeConfig, model: string, maxRounds: number, candidates: Candidate[], cutoff: Date, recentArticles: object[], remainingSlots = { total: NEWS_ARTICLES_PER_SLOT }, minimumArticleWords = 350) {
+export async function selectNews(config: RuntimeConfig, model: string, maxRounds: number, candidates: Candidate[], cutoff: Date, recentArticles: object[], remainingSlots = { total: NEWS_ARTICLES_PER_SLOT }, minimumArticleWords = 400) {
   const articles = new Map<string, Article>(); const evidence = new Map<string, Evidence>();
   const audit: object[] = [];
-  const messages: any[] = [{ role: 'system', content: NEWS_SELECTOR_PROMPT }, { role: 'user', content: JSON.stringify({ cutoff: cutoff.toISOString(), timezone: 'Asia/Shanghai', remainingSlots, recentArticles, candidates: candidates.map(({ feedHtml, ...item }) => item) }) }];
+  const messages: any[] = [{ role: 'system', content: NEWS_SELECTOR_PROMPT }, { role: 'user', content: JSON.stringify({ cutoff: cutoff.toISOString(), batchAt: cutoff.toISOString(), timezone: 'Asia/Shanghai', remainingSlots, recentArticles, candidates: candidates.map(({ feedHtml, ...item }) => item) }) }];
   const deadline = Date.now() + 12*60000;
   let selection: NewsSelection | undefined;
   for (let round = 0; round < maxRounds; round++) {
@@ -62,7 +66,7 @@ export async function selectNews(config: RuntimeConfig, model: string, maxRounds
       if (call.function.name === 'read_article') {
         const candidate = candidates.find(item => item.id === args.candidateId);
         if (!candidate) throw new Error('Unknown candidate');
-        const article = articles.get(candidate.id) || await readArticle(candidate, minimumArticleWords); articles.set(candidate.id, article);
+        const article = articles.get(candidate.id) || await readArticle(candidate, minimumArticleWords, 1800); articles.set(candidate.id, article);
         const { feedHtml, ...plain } = article; return plain;
       }
       if (call.function.name === 'search_news' && typeof args.query === 'string' && args.query.length >= 3) {

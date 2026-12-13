@@ -4,7 +4,7 @@ News 使用独立文章表和独立采集进程。试卷、做题记录及已有
 
 前端按采集日期归档（例如 `26/10/9`），日期下面显示每天 06:00、11:00、15:00 三组，每组目标一篇；尚未到点显示「待更新」。文章的真实发布日期单独保留。
 
-北京时间（Asia/Shanghai）每日 06:00、11:00、15:00 各抓取一篇。优先选择 AI、重大科技进展、国际重大事件、公共健康、气候灾害和高影响力政策报道，再按 TIME、BBC、The Guardian、Newsweek、The Conversation 等来源的编辑优先级排序。AI 通过服务器提供的 `read_article` 和 `search_news` 工具读取真实正文、搜索 Google News RSS 的媒体报道，再按难度和事件证据选取。没有合格来源时保留审计原因，不用旧闻或模型创作凑数；列表不向读者展示内部缺额提示。
+北京时间（Asia/Shanghai）每日 06:00、11:00、15:00 各抓取一篇。优先选择适合英语学习的 400–1000 词日常材料，连续批次避免堆叠长文、政治评论和高密度技术文章，每组三篇尽量覆盖科普、文化、职场、生活或人物主题。文章会标记为「日常精读」「辅助阅读」或「进阶挑战」，超过 1800 词的新文章不再收录。热点、AI、重大科技进展、国际重大事件、公共健康、气候灾害和高影响力政策报道仍可选，但必须服从学习可读性和主题轮换。TIME、BBC、The Guardian、Newsweek、The Conversation 等来源按批次轮换，避免连续使用单一来源。AI 通过服务器提供的 `read_article` 和 `search_news` 工具读取真实正文、搜索 Google News RSS 的媒体报道，再按难度和事件证据选取。没有合格来源时保留审计原因，不用旧闻或模型创作凑数；列表不向读者展示内部缺额提示。
 
 每次读取来源政策并核验原站正文，跳过特殊限制及授权不明的转载稿。TIME 按单用户学习用途保存全文，许可入口为 [PARS International](https://www.parsintl.com/publications/time/)。BBC、The Guardian、Newsweek 和 The Conversation 使用摘录模式，只保存原文连续重点段落并保留原文链接、署名和日期。The Conversation 的转载规则见 [Republishing guidelines](https://theconversation.com/global/republishing-guidelines)。
 
@@ -39,7 +39,7 @@ docker compose logs --tail 80 news
 ## 数据与接口
 
 - `news_batches`：时段、状态、重试数、原因、真实开始/完成时间、模型及工具检索审计。
-- `news_articles`：完整段落、原站/许可、日期/难度/字数/话题、事件及热点证据、选取理由、正文哈希。
+- `news_articles`：完整段落、原站/许可、日期/难度/字数/话题、学习定位及原因、事件及热点证据、选取理由、正文哈希。
 - `sentences.article_id`：与试卷句子互斥的归属，复用既有 `sentence_analyses` / `analysis_jobs` 缓存和质量校验。
 - `GET /api/news` / `?before=ISO时间`：文章摘要与批次状态分页。
 - `GET /api/news/:id`：原文、出处和对应稳定句子 ID。
