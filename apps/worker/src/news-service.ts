@@ -23,7 +23,7 @@ function sourceGroups(candidates: Candidate[], recent: Array<{ source_name?: str
 
 async function backfillRecentNews() {
   const replacements = await pool.query(`SELECT scheduled_at FROM news_batches
-    WHERE reason='学习材料调整，待补充替换文章' AND status IN ('partial', 'failed', 'running') AND attempts < 3
+    WHERE reason LIKE '学习材料调整%' AND status IN ('partial', 'failed', 'running')
     ORDER BY scheduled_at`);
   if (!news.backfillDays && !replacements.rowCount) return;
   const now = new Date();
