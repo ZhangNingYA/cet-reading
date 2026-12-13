@@ -1,5 +1,5 @@
 import { mountIntensive } from './intensive-reader';
-import { createReadingProgressStore, type ReadingProgress } from './reading-progress';
+import { createReadingProgressStore } from './reading-progress';
 
 const node = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const library = node<HTMLElement>('news-library'); const reader = node<HTMLElement>('news-reader');
@@ -29,11 +29,11 @@ function progressText(value: Progress, empty = '') {
   const percentage=((cached/total)*100).toFixed(1);
   return `精读缓存 ${cached}/${total}（${percentage}%）${states.length?` · ${states.join(' · ')}`:''}`;
 }
-function progressTime(value: ReadingProgress) {
-  if (!value.updatedAt) return '';
-  const parsed = new Date(value.updatedAt);
+function progressDate(value: string|number|undefined) {
+  if (!value) return '';
+  const parsed = new Date(value);
   if (Number.isNaN(parsed.valueOf())) return '';
-  return new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(parsed);
+  return new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'numeric',day:'numeric'}).format(parsed);
 }
 function renderResume() {
   const progress = progressStore.read();
@@ -41,17 +41,13 @@ function renderResume() {
     resumeLink.disabled=true;
     node('news-resume-title').textContent='暂无阅读记录';
     node('news-resume-meta').textContent='打开一篇新闻后，这里会保存上次阅读位置';
-    node('news-resume-preview').textContent='';
     resume.hidden=false;
     return;
   }
   resumeLink.disabled=false;
   const article = articles.find(item=>item.id===progress.itemId);
   node('news-resume-title').textContent=article?.title||'上一篇新闻';
-  const location = [progress.sectionTitle, progress.sentenceNumber ? `第 ${progress.sentenceNumber} 句` : ''].filter(Boolean).join(' · ');
-  const time = progressTime(progress);
-  node('news-resume-meta').textContent=[location,time].filter(Boolean).join(' · ')||'继续阅读';
-  node('news-resume-preview').textContent=progress.sentencePreview ? `“${progress.sentencePreview}”` : '';
+  node('news-resume-meta').textContent=progressDate(article?.batch_at||progress.updatedAt)||'继续阅读';
   resume.hidden=false;
 }
 function savePosition(article: Article, sectionId: string, sentenceId?: string) {
