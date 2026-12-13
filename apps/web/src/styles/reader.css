@@ -73,6 +73,7 @@
 .source-sentence:hover { background: #f1f5f2; }
 .source-sentence.is-static:hover { background: transparent; }
 .source-sentence.is-selected { background: #e7f1e9; }
+.source-sentence.has-chat::after { margin-left: 5px; color: var(--accent-deep); content: '·'; font-family: var(--sans); font-size: .8em; font-weight: 700; vertical-align: middle; }
 .source-unit { white-space: normal; }
 .source-word { display: inline; margin: 0; padding: 0; color: inherit; border: 0; border-radius: 0; background: transparent; font: inherit; line-height: inherit; white-space: nowrap; text-align: inherit; vertical-align: baseline; }
 .source-word:hover, .source-word.is-active-word, .source-word.is-structure { color: inherit; background: var(--accent-pale); }

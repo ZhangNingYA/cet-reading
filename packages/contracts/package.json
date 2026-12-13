@@ -14,6 +14,10 @@
       "types": "./dist/article-chat.d.ts",
       "import": "./dist/article-chat.js"
     },
+    "./sentence-chat": {
+      "types": "./dist/sentence-chat.d.ts",
+      "import": "./dist/sentence-chat.js"
+    },
     "./analysis-priority": {
       "types": "./dist/analysis-priority.d.ts",
       "import": "./dist/analysis-priority.js"

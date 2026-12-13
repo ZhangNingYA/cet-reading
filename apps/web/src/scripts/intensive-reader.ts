@@ -6,7 +6,7 @@ import type { SectionReference } from '@cet-reading/contracts/exam';
 import { createSharedSectionNotice } from './section-reference';
 import { appendSectionImages } from './section-material';
 import { createReaderToolbar } from './reader-toolbar';
-import { createArticleChat } from './article-chat';
+import { createSentenceChat } from './sentence-chat';
 
 type StudySentence = {
   id: string;
@@ -91,7 +91,8 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
   let revealScrollY: number | null = null;
   let keepPanePosition = false;
   let lastShortcutTime = 0;
-  let disposeChat: (() => void) | undefined;
+  let disposeSentenceChat: (() => void) | undefined;
+  let sentenceChatElement: HTMLElement | undefined;
   let splitParagraph: { original: HTMLParagraphElement; continuation: HTMLParagraphElement | null } | null = null;
   const newsMode = paper.content_kind === 'news';
   const analysisTabs: [AnalysisTab, string][] = newsMode
@@ -126,11 +127,10 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
   next.addEventListener('click', () => {
     moveSentence(1, true);
   });
-  const close = element('button', 'analysis-close', '收起');
-  close.type = 'button';
-  close.title = '收起精读（空格）';
-  close.setAttribute('aria-keyshortcuts', 'Space');
-  close.hidden = true;
+  const askAi = element('button', 'analysis-close', '问 AI');
+  askAi.type = 'button';
+  askAi.title = '询问 AI';
+  askAi.hidden = true;
   const dismiss = (restoreFocus = true) => {
     const previous = selected;
     selected = null;
@@ -144,7 +144,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     keepPanePosition = false;
     layout.classList.remove('keeps-analysis-position');
     layout.style.paddingBottom = '';
-    close.hidden = true;
+    askAi.hidden = true;
     clearHighlights();
     paneTitle.textContent = '精读';
     paneTitle.hidden = false;
@@ -164,8 +164,8 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     }
     updateProgress();
   };
-  close.addEventListener('click', () => dismiss());
-  actions.append(next, close);
+  askAi.addEventListener('click', () => { if (selected) openSentenceChat(selected.sentence); });
+  actions.append(next, askAi);
   paneHeader.append(context, actions);
   const notice = element('p', 'analysis-feedback');
   notice.setAttribute('role', 'status');
@@ -567,6 +567,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     block.append(list);
   }
   async function selectSentence(sentence: StudySentence, source: HTMLElement, wordIndex: number | null, regenerate = false, keepPosition = false) {
+    closeSentenceChat(false);
     keepPanePosition = keepPosition;
     layout.classList.toggle('keeps-analysis-position', keepPosition);
     if (!keepPosition) layout.style.paddingBottom = '';
@@ -578,7 +579,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     panelOpen = true;
     placeAnalysisPane(source);
     pane.classList.add('is-open');
-    close.hidden = false;
+    askAi.hidden = false;
     highlightSelection();
     paneTitle.textContent = sentence.label ?? `第 ${sentence.sentenceIndex + 1} 句`;
     paneTitle.hidden = false;
@@ -807,9 +808,55 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     updateProgress();
     revealInlineAnalysis();
   }
+  function markChatHistory(sentenceId: string, hasHistory = true) {
+    const source = renderedSentences.get(sentenceId)?.element
+      ?? documentColumn.querySelector<HTMLElement>(`[data-sentence-id="${CSS.escape(sentenceId)}"]`);
+    if (!source) return;
+    const wasMarked = source.classList.contains('has-chat');
+    source.classList.toggle('has-chat', hasHistory);
+    if (hasHistory && !wasMarked) source.setAttribute('aria-label', `${source.getAttribute('aria-label') ?? '当前句'}，已有问 AI 记录`);
+    if (!hasHistory) source.setAttribute('aria-label', (source.getAttribute('aria-label') ?? '').replace('，已有问 AI 记录', ''));
+  }
+  async function loadChatStatus(sentences: StudySentence[]) {
+    if (!sentences.length) return;
+    try {
+      const response = await fetch(`${apiBase}/api/sentence-chat/status?sentenceIds=${encodeURIComponent(sentences.map(sentence => sentence.id).join(','))}`, {
+        cache: 'no-store', signal: controller.signal,
+      });
+      if (!response.ok) return;
+      const data = await response.json() as { sentenceIds?: unknown };
+      if (currentSectionId !== sentences[0]?.sectionId || !Array.isArray(data.sentenceIds)) return;
+      for (const sentenceId of data.sentenceIds) if (typeof sentenceId === 'string') markChatHistory(sentenceId);
+    } catch {
+      // The indicator is supplementary and does not block reading.
+    }
+  }
+  function closeSentenceChat(showAnalysis: boolean) {
+    disposeSentenceChat?.(); disposeSentenceChat = undefined;
+    sentenceChatElement?.remove(); sentenceChatElement = undefined;
+    if (showAnalysis && selected) pane.hidden = false;
+  }
+  function openSentenceChat(sentence: StudySentence) {
+    closeSentenceChat(false);
+    pane.hidden = true;
+    const index = activeSentences.findIndex(item => item.id === sentence.id);
+    const chat = createSentenceChat(apiBase, sentence.id, {
+      sentenceId: sentence.id,
+      title: paper.id,
+      sectionTitle: paper.sections.find(section => section.id === sentence.sectionId)?.title,
+      previousSentence: index > 0 ? activeSentences[index - 1]?.source : null,
+      currentSentence: sentence.source,
+      nextSentence: index >= 0 ? activeSentences[index + 1]?.source ?? null : null,
+    }, {
+      onHistoryChange: hasHistory => markChatHistory(sentence.id, hasHistory),
+      onClose: () => closeSentenceChat(true),
+    });
+    sentenceChatElement = chat.element;
+    disposeSentenceChat = chat.dispose;
+    layout.append(chat.element);
+  }
   function showSection(section: StudySection) {
-    disposeChat?.();
-    disposeChat = undefined;
+    closeSentenceChat(false);
     const isInitialSection = currentSectionId === null;
     currentSectionId = section.id;
     if (!isInitialSection && !options.hideNavigation) requestAnimationFrame(() => {
@@ -875,15 +922,9 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     }
     appendSectionImages(block, section);
     renderStudyQuestions(section, block);
-    if (['reading', 'matching', 'cloze', 'translation'].includes(section.kind) && section.paragraphs.some(text => text.trim())) {
-      const chat = createArticleChat(apiBase, paper.content_kind === 'news'
-        ? { kind: 'news', id: paper.id }
-        : { kind: 'paper', id: paper.id, sectionId: section.id }, section.title);
-      block.append(chat.element);
-      disposeChat = chat.dispose;
-    }
     documentColumn.replaceChildren(block);
     if (sentences.length) {
+      void loadChatStatus(sentences);
       void prefetchCachedAnalyses(section);
       if (isInitialSection && options.initialSectionId === section.id && options.initialSentenceId) {
         const sentence = sentences.find(item => item.id === options.initialSentenceId);
@@ -958,6 +999,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     const origin = event.target instanceof HTMLElement ? event.target : document.body;
     if (origin.isContentEditable || origin.closest('input, textarea, select, [role="textbox"], [role="combobox"], [role="dialog"], [aria-modal="true"]')) return;
     if (event.key === 'Escape') {
+      if (sentenceChatElement) { closeSentenceChat(true); return; }
       if (panelOpen) dismiss();
       return;
     }
@@ -1016,7 +1058,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
   document.addEventListener('keydown', shortcutsKeydown, { signal: controller.signal });
   return () => {
     controller.abort();
-    disposeChat?.();
+    closeSentenceChat(false);
     clearTimeout(positionTimer);
     cancelAnimationFrame(scrollFrame);
     cancelAnimationFrame(revealFrame);

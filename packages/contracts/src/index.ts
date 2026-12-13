@@ -310,3 +310,4 @@ export function validateQuestionAnalysis(value: unknown, expected?: {
 }
 
 export * from './exam.js';
+export * from './sentence-chat.js';

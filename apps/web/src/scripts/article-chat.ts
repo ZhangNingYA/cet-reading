@@ -48,7 +48,7 @@ function appendMarkdownLine(parent: HTMLElement, line: string, withBreak = false
   if (withBreak) parent.append(document.createElement('br'));
 }
 
-function renderChatMarkdown(container: HTMLElement, source: string) {
+export function renderChatMarkdown(container: HTMLElement, source: string) {
   container.replaceChildren();
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   let paragraph: string[] = [];
@@ -130,7 +130,7 @@ function errorMessage(code: unknown) {
   return typeof code === 'string' && Object.hasOwn(articleChatErrors, code)
     ? articleChatErrors[code as keyof typeof articleChatErrors] : articleChatErrors.chat_failed;
 }
-async function* readEvents(response: Response): AsyncGenerator<ArticleChatEvent> {
+export async function* readEvents(response: Response): AsyncGenerator<ArticleChatEvent> {
   if (!response.body) throw new Error(articleChatErrors.chat_failed);
   const reader = response.body.getReader(), decoder = new TextDecoder();
   let buffer = '';

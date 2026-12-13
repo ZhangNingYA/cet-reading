@@ -4,6 +4,7 @@ import { config } from './config.js';
 import { listNews, getNews } from './news-store.js';
 import { registerApprovalRoutes } from './approval-routes.js';
 import { registerArticleChat } from './article-chat.js';
+import { registerSentenceChat } from './sentence-chat.js';
 import { loadArticleChatContext } from './article-chat-store.js';
 import { getAdminPriority, listAdminSections, removeAdminPriority, setAdminPriority, InvalidPriorityTargetError } from './admin-priority.js';
 import {
@@ -53,10 +54,11 @@ const app = Fastify({ logger: true });
 
 await app.register(cors, {
   origin: config.corsOrigins,
-  methods: ['GET', 'HEAD', 'POST', 'PUT'],
+  methods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE'],
 });
 
 registerArticleChat(app, { config, loadContext: loadArticleChatContext });
+registerSentenceChat(app, { config });
 registerApprovalRoutes(app);
 
 app.get('/healthz', async () => ({ status: 'ok' }));
