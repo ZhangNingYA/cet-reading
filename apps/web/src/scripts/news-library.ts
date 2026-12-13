@@ -37,7 +37,15 @@ function progressTime(value: ReadingProgress) {
 }
 function renderResume() {
   const progress = progressStore.read();
-  if (!progress?.itemId) { resume.hidden=true; return; }
+  if (!progress?.itemId) {
+    resumeLink.disabled=true;
+    node('news-resume-title').textContent='暂无阅读记录';
+    node('news-resume-meta').textContent='打开一篇新闻后，这里会保存上次阅读位置';
+    node('news-resume-preview').textContent='';
+    resume.hidden=false;
+    return;
+  }
+  resumeLink.disabled=false;
   const article = articles.find(item=>item.id===progress.itemId);
   node('news-resume-title').textContent=article?.title||'上一篇新闻';
   const location = [progress.sectionTitle, progress.sentenceNumber ? `第 ${progress.sentenceNumber} 句` : ''].filter(Boolean).join(' · ');

@@ -150,7 +150,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .news-library { max-width: 1040px; }
 .news-resume { margin: -8px 0 28px; }
 .news-resume-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; width: 100%; gap: 13px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: var(--paper); text-align: left; transition: border-color .15s, background .15s; }
+.news-resume-link:disabled { color: var(--muted); cursor: default; opacity: .85; }
 .news-resume-link:hover, .news-resume-link:focus-visible { border-color: var(--panel-line); background: var(--paper-warm); }
+.news-resume-link:disabled:hover { border-color: var(--line); background: var(--paper); }
 .news-resume-label { color: var(--accent-deep); font-size: 11px; font-weight: 600; white-space: nowrap; }
 .news-resume-copy { display: grid; min-width: 0; gap: 2px; }
 .news-resume-copy strong, .news-resume-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -159,6 +161,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .news-resume-copy span:last-child { color: var(--quiet); }
 .news-resume-arrow { color: var(--quiet); font-size: 19px; line-height: 1; transition: color .15s, transform .15s; }
 .news-resume-link:hover .news-resume-arrow, .news-resume-link:focus-visible .news-resume-arrow { color: var(--accent); transform: translateX(2px); }
+.news-resume-link:disabled .news-resume-arrow { color: var(--quiet); transform: none; }
 .news-day { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .news-day + .news-day { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); }
 .news-day-heading { grid-column: 1 / -1; margin: 0 0 1px; color: var(--ink); font-size: var(--text-body); font-weight: 600; font-variant-numeric: tabular-nums; }
