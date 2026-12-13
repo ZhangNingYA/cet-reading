@@ -83,7 +83,7 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
       let chosen: ReturnType<typeof validateNewsPicks>['chosen'] = [];
       const rejected: string[] = [];
       const audits: object[] = [];
-      for (const group of sourceGroups(fresh, recent.rows)) {
+      for (const group of sourceGroups(fresh, supplement ? [] : recent.rows)) {
         let current: Awaited<ReturnType<typeof selectNews>>;
         try {
           current = await selectNews(config, news.model, news.maxRounds, group, selectionCutoff, recent.rows, { total: remaining }, minimumArticleWords, maximumArticleWords);
