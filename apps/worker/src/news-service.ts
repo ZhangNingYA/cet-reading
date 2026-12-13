@@ -179,7 +179,7 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
     } catch (error) {
       await client.query('ROLLBACK');
       const reason = error instanceof Error ? error.message : 'News ingestion failed';
-      await client.query(`UPDATE news_batches SET status='failed',finished_at=NOW(),reason=$2 WHERE scheduled_at=$1`,[slot,reason]);
+      await client.query(`UPDATE news_batches SET status='failed',finished_at=NOW(),reason=$2 WHERE scheduled_at=$1`,[slot,supplement ? `学习材料调整，待补充替换文章\n${reason}` : reason]);
       throw error;
     }
   } finally { await client.query('SELECT pg_advisory_unlock(814172026)').catch(()=>{}); client.release(); }

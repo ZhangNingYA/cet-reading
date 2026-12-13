@@ -173,6 +173,7 @@ database_psql < db/migrations/044_sentence_chat.sql
 database_psql < db/migrations/045_news_study_profiles.sql
 database_psql < db/migrations/046_replace_challenge_news.sql
 database_psql < db/migrations/047_retry_news_replacements.sql
+database_psql < db/migrations/048_retry_failed_replacements.sql
 database_psql < db/migrations/027_analysis_request_traces.sql
 database_psql < db/migrations/028_approval_foundation.sql
 database_psql < db/migrations/029_approval_result_body.sql
