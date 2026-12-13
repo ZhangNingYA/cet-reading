@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { Pool } from 'pg';
 import { readConfig } from '@cet-reading/contracts/config';
 import { NEWS_ARTICLES_PER_DAY, NEWS_ARTICLES_PER_SLOT, NEWS_HOURS, newsDay, newsSlot, nextNewsSlot, readNewsConfig, splitNewsParagraph, type NewsSelection } from '@cet-reading/contracts/news';
-import { loadCandidates, digest, type Candidate } from './news-sources.js';
+import { loadCandidates, readArticle, digest, type Candidate } from './news-sources.js';
 import { selectNews, validateNewsPicks } from './news-selector.js';
 
 const config = readConfig(); const news = readNewsConfig();
@@ -113,8 +113,18 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
         if (chosen.length >= remaining) break;
       }
       if (!chosen.length && supplement) {
+        const bySource = new Map<string, Candidate>();
+        for (const candidate of fresh) if (!bySource.has(candidate.source.name)) bySource.set(candidate.source.name, candidate);
+        const firstCandidateIds = new Set([...bySource.values()].map(candidate => candidate.id));
+        const probeCandidates = [...bySource.values(), ...fresh.filter(candidate => !firstCandidateIds.has(candidate.id))].slice(0, 24);
+        const probes = await Promise.allSettled(probeCandidates.map(candidate => readArticle(candidate, minimumArticleWords, maximumArticleWords)));
+        for (const probe of probes) if (probe.status === 'fulfilled') fallbackArticles.push(new Map([[probe.value.id, probe.value]]));
         const fallback = fallbackArticles.flatMap(articles => [...articles.values()])
-          .find(article => article.wordCount >= minimumArticleWords && article.wordCount <= maximumArticleWords && !hashes.has(article.contentHash));
+          .filter(article => article.wordCount >= minimumArticleWords && article.wordCount <= maximumArticleWords && !hashes.has(article.contentHash))
+          .sort((a, b) => {
+            const routine = (wordCount: number) => wordCount >= 400 && wordCount <= 1000 ? 0 : 1;
+            return routine(a.wordCount) - routine(b.wordCount) || Math.abs(a.wordCount - 750) - Math.abs(b.wordCount - 750);
+          })[0];
         if (fallback) {
           const studyFit: NewsSelection['selections'][number]['studyFit'] = fallback.wordCount > 1400 ? 'challenge' : fallback.wordCount > 1000 ? 'guided' : 'daily';
           const pick: NewsSelection['selections'][number] = {
