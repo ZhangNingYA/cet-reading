@@ -64,8 +64,13 @@ function editorialParagraphs(html: string, source: NewsSource) {
 
 function selectExcerpt(paragraphs: string[]) {
   if (paragraphs.length <= 5) return paragraphs;
-  const indexes = new Set([0, 1, 2, Math.max(3, paragraphs.length - 2), paragraphs.length - 1]);
-  return [...indexes].sort((a,b) => a-b).map(index => paragraphs[index]).filter((paragraph): paragraph is string => Boolean(paragraph));
+  const limit = Math.min(7, paragraphs.length - 1);
+  const selected: string[] = [];
+  for (const paragraph of paragraphs.slice(0, limit)) {
+    selected.push(paragraph);
+    if (selected.join(' ').split(/\s+/).length >= 700) break;
+  }
+  return selected;
 }
 
 export function parseCandidates(raw: string, source: NewsSource, cutoff: Date): Candidate[] {
