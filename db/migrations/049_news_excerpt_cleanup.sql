@@ -8,7 +8,7 @@ SELECT n.id, n.paragraphs_json AS original,
     WHERE lower(trim(item.value #>> '{}')) NOT IN ('share article', 'print article', 'copy link', 'read more', 'listen to this article')
       AND NOT (
         item.ord = jsonb_array_length(n.paragraphs_json)
-        AND jsonb_array_length(regexp_split_to_array(trim(item.value #>> '{}'), '\s+')) <= 8
+        AND array_length(regexp_split_to_array(trim(item.value #>> '{}'), '\s+'), 1) <= 8
         AND trim(item.value #>> '{}') !~ '[.!?]$'
       )
   ) AS cleaned
@@ -25,7 +25,7 @@ FROM (
   WHERE lower(trim(item.value #>> '{}')) NOT IN ('share article', 'print article', 'copy link', 'read more', 'listen to this article')
     AND NOT (
       item.ord = jsonb_array_length(c.original)
-      AND jsonb_array_length(regexp_split_to_array(trim(item.value #>> '{}'), '\s+')) <= 8
+      AND array_length(regexp_split_to_array(trim(item.value #>> '{}'), '\s+'), 1) <= 8
       AND trim(item.value #>> '{}') !~ '[.!?]$'
     )
 ) kept;
