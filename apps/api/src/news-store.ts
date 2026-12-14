@@ -10,8 +10,9 @@ export function newsEditorialInfo(licenseName: string) {
 }
 
 export function newsLabel(publishedAt: string | Date, topic: string) {
-  const date = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'numeric', day: 'numeric' }).format(new Date(publishedAt));
-  return `选自 ${date} 的${topic}新闻`;
+  const parts = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date(publishedAt));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value || '';
+  return `选自 ${part('year')}年${part('month')}月${part('day')}日的${topic}新闻`;
 }
 
 export async function listNews(before?: string) {
