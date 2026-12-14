@@ -55,8 +55,9 @@ export async function fetchText(url: string, hosts: readonly string[], limit = 2
 
 export function plainParagraphs(html: string) {
   const $ = load(html);
-  $('script,style,noscript,figure,figcaption,iframe,form,nav,textarea,.wp-caption,.sharedaddy,.gv-syndication-notice,.related-articles,.related-posts,.hds-topic-cards,.hds-featured-link-list,.hds-news-grid').remove();
+  $('script,style,noscript,figure,figcaption,iframe,form,nav,textarea,button,[role="button"],.wp-caption,.sharedaddy,.gv-syndication-notice,.related-articles,.related-posts,.hds-topic-cards,.hds-featured-link-list,.hds-news-grid').remove();
   return $('p,h2,h3,li').filter((_, el) => !$(el).parents('li,p').length).map((_, el) => clean($(el).text())).get().filter(Boolean)
+    .filter(text => !/^(?:Share article|Print article|Copy link|Read more|Listen to this article)$/i.test(text))
     .filter(text => !/^(Originally published under Creative Commons|This article was originally published|Read the original article|The post .+ appeared first on)/i.test(text));
 }
 
@@ -72,6 +73,7 @@ function selectExcerpt(paragraphs: string[]) {
     selected.push(paragraph);
     if (selected.join(' ').split(/\s+/).length >= 700) break;
   }
+  while (selected.length > 1 && selected.at(-1)!.split(/\s+/).length <= 8 && !/[.!?]$/.test(selected.at(-1)!)) selected.pop();
   return selected;
 }
 

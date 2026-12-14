@@ -10,7 +10,7 @@ const apiBase = library.dataset.apiBase || '';
 type Progress = { analysis_total?:number; analysis_cached?:number; analysis_pending?:number; analysis_running?:number; analysis_failed?:number };
 type Editorial = { edited:boolean; note:string };
 type StudyFit = 'daily'|'guided'|'challenge';
-type Summary = Progress & { id:string; title:string; source_name:string; batch_at:string; published_at:string; selection_kind:string; topic:string; difficulty:string; word_count:number; study_profile:StudyFit; study_reason:string };
+type Summary = Progress & { id:string; title:string; source_name:string; batch_at:string; published_at:string; selection_kind:string; topic:string; news_label:string; difficulty:string; word_count:number; study_profile:StudyFit; study_reason:string };
 type Article = Summary & Parameters<typeof mountIntensive>[0] & { author:string; source_url:string; license_name:string; license_url:string; selection_reason:string; editorial:Editorial; paragraphs:string[] };
 type Batch = { scheduled_at:string; status:string };
 let articles: Summary[] = []; let batches: Batch[] = []; let cursor: string | null = null;
@@ -91,7 +91,7 @@ function render() {
       const topline=element('div','news-card-topline');
       topline.append(element('span','news-card-kind',article.selection_kind==='hot'?'热点':'阅读'),element('span',`news-card-study news-card-study-${article.study_profile}`,studyFit(article.study_profile)),element('span','news-card-arrow','↗'));
       const title=element('h3','news-card-title',article.title); title.lang='en';
-      const topic=element('p','news-card-topic',article.topic);
+      const topic=element('p','news-card-topic',article.news_label);
       const meta=element('p','news-card-meta',`${article.source_name} · ${difficulty(article.difficulty)} · ${article.word_count.toLocaleString()} 词`);
       const progress=progressText(article);
       link.append(topline,title,topic,meta);
@@ -133,7 +133,7 @@ async function openArticle(id:string,writeHistory=false,resumePosition=false) {
     const source=element('a','',article.source_name);source.href=article.source_url;source.target='_blank';source.rel='noopener noreferrer';
     const license=element('a','',article.license_name);license.href=article.license_url;license.target='_blank';license.rel='noopener noreferrer';
     sourceLine.append(source,document.createTextNode(' · 授权：'),license);
-    attribution.append(sourceLine,element('p','news-editorial-line',`学习定位：${studyFit(article.study_profile)} · ${article.study_reason}`),element('p','news-editorial-line',`选用原因：${article.selection_reason}`),element('p','news-editorial-line',`编辑处理：${article.editorial.note}`));
+    attribution.append(sourceLine,element('p','news-editorial-line',article.news_label),element('p','news-editorial-line',`学习定位：${studyFit(article.study_profile)} · ${article.study_reason}`),element('p','news-editorial-line',`选用原因：${article.selection_reason}`),element('p','news-editorial-line',`编辑处理：${article.editorial.note}`));
     const content=node('news-content');content.replaceChildren();
     dispose=mountIntensive(article,apiBase,content,{analysisPath:`/api/news/${encodeURIComponent(id)}/analyses`,hideNavigation:true,initialSectionId:saved?.sectionId,initialSentenceId:saved?.sentenceId,onPositionChange:(sectionId,sentenceId)=>savePosition(article,sectionId,sentenceId)});
     node('news-title').focus({preventScroll:true});if(!saved)window.scrollTo({top:0,behavior:'instant'});

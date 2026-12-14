@@ -48,7 +48,7 @@ test('source feeds drop future stories and preserve original link words without 
   const source=sources.find(item=>item.name==='TIME');
   const raw=`<rss><channel><item><title>A real story</title><link>https://time.com/real/?utm_source=rss</link><pubDate>Thu, 08 Oct 2026 10:00:00 GMT</pubDate><content:encoded><![CDATA[<p>Keep <a href="https://example.org">these words</a>.</p>]]></content:encoded></item><item><title>Future</title><link>https://time.com/future/</link><pubDate>Fri, 09 Oct 2026 01:00:00 GMT</pubDate></item></channel></rss>`;
   const found=parseCandidates(raw,source,cutoff);assert.equal(found.length,1);assert.equal(found[0].url,'https://time.com/real/');
-  assert.deepEqual(plainParagraphs('<p>Keep <a>these words</a>.</p><script>bad()</script><figure><figcaption>Credit</figcaption></figure><h2>Heading</h2><ul><li>A <b>list</b> item</li></ul>'),['Keep these words.','Heading','A list item']);
+  assert.deepEqual(plainParagraphs('<p>Keep <a>these words</a>.</p><p>Share article</p><p>Print article</p><script>bad()</script><figure><figcaption>Credit</figcaption></figure><h2>Heading</h2><ul><li>A <b>list</b> item</li></ul>'),['Keep these words.','Heading','A list item']);
 });
 test('hot selections require verified body reads, real independent proof IDs and fresh event timestamps',()=>{
   assert.equal(validate([pick]).chosen.length,1);
