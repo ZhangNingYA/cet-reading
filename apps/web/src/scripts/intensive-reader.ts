@@ -854,6 +854,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     sentenceChatElement = chat.element;
     disposeSentenceChat = chat.dispose;
     layout.append(chat.element);
+    chat.focusInput();
   }
   function showSection(section: StudySection) {
     closeSentenceChat(false);

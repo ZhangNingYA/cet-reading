@@ -130,5 +130,11 @@ export function createSentenceChat(apiBase: string, sentenceId: string, context:
   });
   send.addEventListener('click', () => { void ask(); });
   void loadHistory();
-  return { element: panel, dispose() { disposed = true; request?.abort(); } };
+  return {
+    element: panel,
+    focusInput() {
+      if (!disposed) input.focus({ preventScroll: true });
+    },
+    dispose() { disposed = true; request?.abort(); },
+  };
 }
