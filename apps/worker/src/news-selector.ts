@@ -25,9 +25,15 @@ export function validateNewsPicks(selection: NewsSelection, articles: Map<string
     const fail = (reason: string) => rejected.push(`${article?.title || pick.candidateId}: ${reason}`);
     if (!article) { fail('AI 未读取或未能核验完整正文'); continue; }
     const studyFit = pick.studyFit || 'guided';
-    if (studyFit === 'daily' && (article.wordCount < 400 || article.wordCount > 1000)) { fail('日常材料应为 400–1000 词'); continue; }
-    if (studyFit === 'guided' && article.wordCount > 1400) { fail('辅助材料不应超过 1400 词'); continue; }
+    if (studyFit === 'daily' && (article.wordCount < 420 || article.wordCount > 800)) { fail('日常材料应为 420–800 词，接近六级仔细阅读的精读长度'); continue; }
+    if (studyFit === 'guided' && article.wordCount > 1200) { fail('辅助材料不应超过 1200 词，避免偏离六级长篇阅读的可控长度'); continue; }
     if (article.wordCount > maximumArticleWords) { fail(`文章超过 ${maximumArticleWords} 词上限`); continue; }
+    if (article.shape) {
+      if (article.shape.paragraphCount < 4) { fail('正文段落过少，不具备完整六级阅读文章的展开结构'); continue; }
+      if (article.shape.sentenceCount < 10) { fail('正文句子过少，接近新闻快讯而不是可精读文章'); continue; }
+      if (article.shape.averageSentenceWords < 12 || article.shape.averageSentenceWords > 34) { fail('平均句长偏离六级阅读常见范围'); continue; }
+      if (article.shape.longSentenceRate > 0.35) { fail('超长句比例过高，句法负担集中'); continue; }
+    }
     if (used.has(article.url) || hashes.has(article.contentHash) || events.has(pick.eventKey.toLowerCase().trim())) { fail('重复正文或事件'); continue; }
     const proofs = [...new Set(pick.evidenceIds)].map(id => evidence.get(id)).filter((item): item is Evidence => Boolean(item));
     if (pick.kind === 'hot') {
@@ -40,7 +46,7 @@ export function validateNewsPicks(selection: NewsSelection, articles: Map<string
   return { chosen, rejected };
 }
 
-export async function selectNews(config: RuntimeConfig, model: string, maxRounds: number, candidates: Candidate[], cutoff: Date, recentArticles: object[], remainingSlots = { total: NEWS_ARTICLES_PER_SLOT }, minimumArticleWords = 400, maximumArticleWords = 1800) {
+export async function selectNews(config: RuntimeConfig, model: string, maxRounds: number, candidates: Candidate[], cutoff: Date, recentArticles: object[], remainingSlots = { total: NEWS_ARTICLES_PER_SLOT }, minimumArticleWords = 420, maximumArticleWords = 1800) {
   const articles = new Map<string, Article>(); const evidence = new Map<string, Evidence>();
   const audit: object[] = [];
   const messages: any[] = [{ role: 'system', content: NEWS_SELECTOR_PROMPT }, { role: 'user', content: JSON.stringify({ cutoff: cutoff.toISOString(), batchAt: cutoff.toISOString(), timezone: 'Asia/Shanghai', remainingSlots, recentArticles, candidates: candidates.map(({ feedHtml, ...item }) => item) }) }];

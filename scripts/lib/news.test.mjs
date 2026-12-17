@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { tsImport } from 'tsx/esm/api';
-import { NEWS_ARTICLES_PER_DAY, NEWS_ARTICLES_PER_SLOT, NEWS_HOURS, NewsSelectionSchema, newsDay, newsSlot, nextNewsSlot, splitNewsParagraph, timely } from '@cet-reading/contracts/news';
-const { sources, parseCandidates, plainParagraphs, fetchText, readArticle, searchNews } = await tsImport('../../apps/worker/src/news-sources.ts',import.meta.url);
+import { CET6_ARTICLE_PROFILE, NEWS_ARTICLES_PER_DAY, NEWS_ARTICLES_PER_SLOT, NEWS_HOURS, NewsSelectionSchema, newsDay, newsSlot, nextNewsSlot, splitNewsParagraph, timely } from '@cet-reading/contracts/news';
+const { sources, parseCandidates, plainParagraphs, fetchText, measureArticleShape, readArticle, searchNews } = await tsImport('../../apps/worker/src/news-sources.ts',import.meta.url);
 const { validateNewsPicks, selectNews } = await tsImport('../../apps/worker/src/news-selector.ts',import.meta.url);
 const cutoff = new Date('2026-10-09T00:00:00Z');
 const candidate = { id:'c1', title:'A genuine article', url:'https://time.com/example/',author:'An author',publishedAt:'2026-10-08T10:00:00Z',source:sources.find(source=>source.name==='TIME'),feedHtml:'',excerpt:'' };
@@ -27,6 +27,19 @@ test('study profiles keep routine articles within a readable length range',()=>{
   assert.equal(validate([{...routine,studyFit:'guided'}],new Map([['c1',{...article,wordCount:1500}]]),new Map()).chosen.length,0);
   assert.equal(validate([{...routine,studyFit:'challenge'}],new Map([['c1',{...article,wordCount:1800}]]),new Map()).chosen.length,1);
   assert.equal(validate([{...routine,studyFit:'challenge'}],new Map([['c1',{...article,wordCount:1801}]]),new Map()).chosen.length,0);
+});
+test('article shape exposes the structural signals used to match CET6 reading prose',()=>{
+  assert.deepEqual(CET6_ARTICLE_PROFILE.carefulReadingWords,[420,455]);
+  const shape=measureArticleShape([
+    'Researchers compared two groups over several years. The results changed how teachers understood the problem.',
+    'However, the study did not prove that one factor caused every outcome. It did show a consistent pattern in the data.',
+    'For example, students improved when they received timely feedback. This finding also appeared in a second survey.',
+    'The authors therefore recommend a broader approach. Schools should consider both individual needs and social conditions.',
+  ]);
+  assert.equal(shape.paragraphCount,4);
+  assert.equal(shape.sentenceCount,8);
+  assert(shape.averageSentenceWords>5 && shape.averageSentenceWords<25);
+  assert(shape.connectorCount>=3);
 });
 
 test('news slots use Shanghai time and roll over after the daily 15:00 slot',()=>{

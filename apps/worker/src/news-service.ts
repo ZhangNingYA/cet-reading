@@ -75,7 +75,7 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
       const urls = new Set(allUrls.rows.map(item => item.source_url)); const hashes = new Set(allUrls.rows.map(item => item.content_hash));
       const fresh = candidates.filter(item => !urls.has(item.url));
       if (!fresh.length) throw new Error('No fresh licensed candidates: ' + failures.join('; '));
-      const minimumArticleWords = 400;
+      const minimumArticleWords = 420;
       const maximumArticleWords = supplement ? 2200 : 1800;
       let result: Awaited<ReturnType<typeof selectNews>> | undefined;
       let selection: Awaited<ReturnType<typeof selectNews>>['selection'] | undefined;

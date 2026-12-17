@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { load } from 'cheerio';
 import { XMLParser } from 'fast-xml-parser';
-import { timely } from '@cet-reading/contracts/news';
+import { splitNewsParagraph, timely } from '@cet-reading/contracts/news';
 
 type NewsSource = {
   name: string;
@@ -27,11 +27,36 @@ export const sources: readonly NewsSource[] = [
   { name: 'The Conversation', host: 'theconversation.com', hosts: ['theconversation.com', 'www.theconversation.com'], feed: 'https://theconversation.com/us/articles.atom', license: 'The Conversation original excerpt', licenseUrl: 'https://creativecommons.org/licenses/by-nd/4.0/', policy: 'https://theconversation.com/global/republishing-guidelines', policyText: 'Creative Commons — Attribution/No derivatives license', access: 'excerpt', priority: 92 },
 ];
 export type Candidate = { id: string; title: string; url: string; author: string; publishedAt: string; source: NewsSource; feedHtml: string; excerpt: string };
-export type Article = Candidate & { paragraphs: string[]; contentHash: string; wordCount: number; fetchedAt: string; pagePublishedAt: string | null };
+export type ArticleShape = {
+  paragraphCount: number;
+  sentenceCount: number;
+  averageSentenceWords: number;
+  sentenceP90Words: number;
+  longSentenceRate: number;
+  connectorCount: number;
+};
+export type Article = Candidate & { paragraphs: string[]; contentHash: string; wordCount: number; fetchedAt: string; pagePublishedAt: string | null; shape: ArticleShape };
 export type Evidence = { id: string; title: string; url: string; publisher: string; publisherUrl: string; publishedAt: string; query: string; fetchedAt: string };
 const xml = new XMLParser({ ignoreAttributes: false, processEntities: true });
 const clean = (text: string) => text.replace(/\s+/gu, ' ').trim();
 const comparable = (text: string) => clean(text).normalize('NFKC').replace(/[‘’]/g,"'").replace(/[“”]/g,'"');
+const wordCount = (text: string) => text.match(/[A-Za-z]+(?:['’\-][A-Za-z]+)*/g)?.length ?? 0;
+
+export function measureArticleShape(paragraphs: string[]): ArticleShape {
+  const sentences = paragraphs.flatMap(paragraph => splitNewsParagraph(paragraph));
+  const lengths = sentences.map(wordCount).filter(length => length > 0).sort((a, b) => a - b);
+  const p90Index = Math.max(0, Math.ceil(lengths.length * 0.9) - 1);
+  const connectorPattern = /\b(?:although|because|however|therefore|while|whereas|yet|instead|rather|for example|according to|researchers?|stud(?:y|ies)|evidence|as a result|on the other hand)\b/giu;
+  const connectorCount = paragraphs.reduce((count, paragraph) => count + (paragraph.match(connectorPattern)?.length ?? 0), 0);
+  return {
+    paragraphCount: paragraphs.length,
+    sentenceCount: lengths.length,
+    averageSentenceWords: lengths.length ? Math.round((lengths.reduce((sum, length) => sum + length, 0) / lengths.length) * 10) / 10 : 0,
+    sentenceP90Words: lengths[p90Index] ?? 0,
+    longSentenceRate: lengths.length ? Math.round((lengths.filter(length => length > 45).length / lengths.length) * 100) / 100 : 0,
+    connectorCount,
+  };
+}
 export const digest = (text: string) => createHash('sha256').update(text).digest('hex');
 
 export async function fetchText(url: string, hosts: readonly string[], limit = 2_000_000): Promise<string> {
@@ -145,9 +170,9 @@ export async function readArticle(candidate: Candidate, minimumWordCount = 350, 
   const pagePublishedAt = pageDate && !Number.isNaN(Date.parse(pageDate)) ? new Date(pageDate).toISOString() : null;
   if (pagePublishedAt && Math.abs(Date.parse(pagePublishedAt)-Date.parse(candidate.publishedAt)) > 86400000) throw new Error('Origin and feed publication dates disagree');
   const author = candidate.author;
-  const wordCount = paragraphs.join(' ').match(/[A-Za-z]+(?:['’\-][A-Za-z]+)*/g)?.length ?? 0;
-  if (wordCount < minimumWordCount || wordCount > maximumWordCount) throw new Error(`Unsuitable article length: ${wordCount}`);
-  return { ...candidate, author, paragraphs, wordCount, contentHash: digest(paragraphs.join('\n\n')), fetchedAt: new Date().toISOString(), pagePublishedAt };
+  const articleWordCount = wordCount(paragraphs.join(' '));
+  if (articleWordCount < minimumWordCount || articleWordCount > maximumWordCount) throw new Error(`Unsuitable article length: ${articleWordCount}`);
+  return { ...candidate, author, paragraphs, wordCount: articleWordCount, shape: measureArticleShape(paragraphs), contentHash: digest(paragraphs.join('\n\n')), fetchedAt: new Date().toISOString(), pagePublishedAt };
 }
 
 export async function searchNews(query: string, cutoff: Date): Promise<Evidence[]> {
