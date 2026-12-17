@@ -22,6 +22,11 @@ export function isReadingProgressBoard(value: string): value is ReadingProgressB
   return (READING_PROGRESS_BOARDS as readonly string[]).includes(value);
 }
 
+export function parseReadingCompletionItemId(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim() || value.length > 180 || /[\u0000-\u001f]/.test(value)) return null;
+  return value.trim();
+}
+
 function optionalText(value: unknown, limit: number): string | undefined | null {
   if (value === undefined || value === null || value === '') return undefined;
   if (typeof value !== 'string' || value.length > limit || /[\u0000-\u001f]/.test(value)) return null;
@@ -101,4 +106,25 @@ export async function saveReadingProgress(board: ReadingProgressBoard, progress:
 
 export async function deleteReadingProgress(board: ReadingProgressBoard) {
   await pool.query('DELETE FROM reading_progress WHERE board = $1', [board]);
+}
+
+export async function listReadingCompletions(board: ReadingProgressBoard) {
+  const result = await pool.query(
+    `SELECT item_id AS "itemId", completed_at AS "completedAt"
+     FROM reading_completions WHERE board = $1 ORDER BY completed_at DESC`,
+    [board],
+  );
+  return result.rows;
+}
+
+export async function saveReadingCompletion(board: ReadingProgressBoard, itemId: string) {
+  if (!await targetExists(board, itemId)) return null;
+  const result = await pool.query(
+    `INSERT INTO reading_completions (board, item_id)
+     VALUES ($1, $2)
+     ON CONFLICT (board, item_id) DO UPDATE SET item_id = EXCLUDED.item_id
+     RETURNING item_id AS "itemId", completed_at AS "completedAt"`,
+    [board, itemId],
+  );
+  return result.rows[0] ?? null;
 }

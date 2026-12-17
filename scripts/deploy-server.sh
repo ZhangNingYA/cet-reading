@@ -176,6 +176,7 @@ database_psql < db/migrations/047_retry_news_replacements.sql
 database_psql < db/migrations/048_retry_failed_replacements.sql
 database_psql < db/migrations/049_news_excerpt_cleanup.sql
 database_psql < db/migrations/050_replace_2026-12-16_news.sql
+database_psql < db/migrations/051_reading_completions.sql
 database_psql < db/migrations/027_analysis_request_traces.sql
 database_psql < db/migrations/028_approval_foundation.sql
 database_psql < db/migrations/029_approval_result_body.sql

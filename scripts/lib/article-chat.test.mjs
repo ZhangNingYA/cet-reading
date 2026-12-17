@@ -96,6 +96,21 @@ test('chat falls back to the configured analysis model when the chat alias is un
   assert.deepEqual(events(response).at(-1), { type: 'done' });
 });
 
+test('chat retries an upstream stream that ends before returning an answer', async t => {
+  const app = await server(t);
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls += 1;
+    return calls === 1
+      ? new Response('data: {"choices":[{"delta":{"content":""}}]}\n\n', { headers: { 'content-type': 'text/event-stream' } })
+      : jsonAnswer('重试后回答。');
+  });
+  const response = await app.inject({ method: 'POST', url: '/api/article-chat', payload: body });
+  assert.equal(response.statusCode, 200);
+  assert.equal(calls, 2);
+  assert.deepEqual(events(response).at(-1), { type: 'done' });
+});
+
 test('invalid, missing, oversized and unconfigured article requests never call the model or retain capacity', async t => {
   const app = await server(t, { maxConcurrent: 1, loadContext: async target => target.id === 'missing' ? null : target.id === 'huge' ? { title: 'Huge', paragraphs: ['x'.repeat(CHAT_CONTEXT_LIMIT)] } : context });
   let calls = 0; t.mock.method(globalThis, 'fetch', async () => { calls++; return jsonAnswer('正常回答'); });
@@ -141,7 +156,7 @@ test('provider failures expose no provider response, endpoint or secret to the r
   let calls = 0;
   t.mock.method(globalThis, 'fetch', async () => { calls++; return new Response('private test-secret upstream error', { status: 503 }); });
   const response = await app.inject({ method: 'POST', url: '/api/article-chat', payload: body });
-  assert.equal(calls, 2);
+  assert.equal(calls, 4);
   assert.deepEqual(events(response).at(-1), { type: 'error', error: 'chat_unavailable' });
   assert(!response.body.includes('private')); assert(!response.body.includes('test-secret'));
 });

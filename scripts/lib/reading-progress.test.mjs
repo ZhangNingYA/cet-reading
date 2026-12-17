@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { tsImport } from 'tsx/esm/api';
 
-const { READING_PROGRESS_BOARDS, isReadingProgressBoard, parseReadingProgressInput } =
+const { READING_PROGRESS_BOARDS, isReadingProgressBoard, parseReadingCompletionItemId, parseReadingProgressInput } =
   await tsImport('../../apps/api/src/reading-progress-store.ts', import.meta.url);
 const { createReadingProgressStore } = await tsImport('../../apps/web/src/scripts/reading-progress.ts', import.meta.url);
 
@@ -25,12 +25,27 @@ test('reading progress input keeps valid positions and rejects invalid modes or 
   assert.equal(parseReadingProgressInput('cet4', { itemId: 'paper', mode: 'intensive', sectionTitle: 'x'.repeat(301) }), null);
 });
 
+test('reading completion IDs accept published item identifiers and reject unsafe values', () => {
+  assert.equal(parseReadingCompletionItemId(' news-article-1 '), 'news-article-1');
+  assert.equal(parseReadingCompletionItemId(''), null);
+  assert.equal(parseReadingCompletionItemId('x'.repeat(181)), null);
+  assert.equal(parseReadingCompletionItemId('news\narticle'), null);
+});
+
 test('fresh databases and existing deployments apply the same reading progress schema', () => {
   const migration = readFileSync('db/migrations/026_reading_progress.sql', 'utf8');
   assert.equal(readFileSync('db/init/026_reading_progress.sql', 'utf8'), migration);
   assert.match(migration, /board TEXT PRIMARY KEY CHECK \(board IN \('cet4', 'cet6', 'postgraduate', 'news'\)\)/);
   assert.match(readFileSync('apps/api/src/reading-progress-store.ts', 'utf8'), /ON CONFLICT \(board\) DO UPDATE/);
   assert.match(readFileSync('scripts/deploy-server.sh', 'utf8'), /db\/migrations\/026_reading_progress\.sql/);
+});
+
+test('fresh databases and existing deployments apply the same reading completion schema', () => {
+  const migration = readFileSync('db/migrations/051_reading_completions.sql', 'utf8');
+  assert.equal(readFileSync('db/init/051_reading_completions.sql', 'utf8'), migration);
+  assert.match(migration, /PRIMARY KEY \(board, item_id\)/);
+  assert.match(readFileSync('apps/api/src/reading-progress-store.ts', 'utf8'), /FROM reading_completions/);
+  assert.match(readFileSync('scripts/deploy-server.sh', 'utf8'), /db\/migrations\/051_reading_completions\.sql/);
 });
 
 test('the server value wins over a browser-local position and is mirrored for offline fallback', async (t) => {

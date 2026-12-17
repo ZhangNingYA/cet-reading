@@ -57,6 +57,7 @@ async function* answerSentenceChat(context: SentenceChatContext, history: Senten
   const models = [...new Set([config.chatModel, config.model].filter(Boolean))];
   for (const model of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
+      let received = false;
       try {
         const response = await fetch(`${config.apiUrl.replace(/\/+$/, '')}/chat/completions`, {
           method: 'POST', signal,
@@ -64,15 +65,27 @@ async function* answerSentenceChat(context: SentenceChatContext, history: Senten
           body: JSON.stringify({ model, messages, stream: true, temperature: 0.3 }),
         });
         if (response.ok) {
-          yield* readArticleChatCompletion(response);
+          for await (const text of readArticleChatCompletion(response)) {
+            received = true;
+            yield text;
+          }
           return;
         }
         const modelUnavailable = [400, 404, 422].includes(response.status);
+        const retryable = [408, 429, 500, 502, 503, 504].includes(response.status);
         await response.body?.cancel();
         if (modelUnavailable && model !== models.at(-1)) break;
-        if (attempt || ![408, 429, 500, 502, 503, 504].includes(response.status)) throw new ArticleChatError('chat_unavailable');
+        if (attempt || !retryable) {
+          if (attempt && retryable && model !== models.at(-1)) break;
+          throw new ArticleChatError('chat_unavailable');
+        }
       } catch (error) {
-        if (signal.aborted || attempt || error instanceof ArticleChatError) throw error;
+        if (signal.aborted || received) throw error;
+        if (attempt) {
+          if (model !== models.at(-1) && (!(error instanceof ArticleChatError) || ['chat_failed', 'chat_incomplete', 'chat_unavailable'].includes(error.code))) break;
+          throw error;
+        }
+        if (error instanceof ArticleChatError && !['chat_failed', 'chat_incomplete'].includes(error.code)) throw error;
       }
     }
   }

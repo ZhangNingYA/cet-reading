@@ -17,7 +17,7 @@ type Batch = { scheduled_at:string; status:string };
 let articles: Summary[] = []; let batches: Batch[] = []; let cursor: string | null = null;
 const scheduledHours = [6,11,15];
 const progressStore = createReadingProgressStore(apiBase, 'news');
-const completionStore = createReadingCompletionStore('news');
+const completionStore = createReadingCompletionStore(apiBase, 'news');
 let dispose: (()=>void) | undefined; let viewRequest=0; let activeArticleId:string|null=null;
 const date = (time: string, options: Intl.DateTimeFormatOptions = {}) => new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',...options}).format(new Date(time));
 const difficulty = (value:string) => ({ CET6:'六级',NEEP:'考研',advanced:'进阶' }[value] || value);
@@ -143,7 +143,7 @@ async function openArticle(id:string,writeHistory=false,resumePosition=false) {
     sourceLine.append(source,document.createTextNode(' · 授权：'),license);
     attribution.append(sourceLine,element('p','news-editorial-line',article.news_label),element('p','news-editorial-line',`学习定位：${studyFit(article.study_profile)} · ${article.study_reason}`),element('p','news-editorial-line',`选用原因：${article.selection_reason}`),element('p','news-editorial-line',`编辑处理：${article.editorial.note}`));
     const content=node('news-content');content.replaceChildren();
-    dispose=mountIntensive(article,apiBase,content,{analysisPath:`/api/news/${encodeURIComponent(id)}/analyses`,hideNavigation:true,initialSectionId:saved?.sectionId,initialSentenceId:saved?.sentenceId,onPositionChange:(sectionId,sentenceId)=>savePosition(article,sectionId,sentenceId),onComplete:()=>{if(completionStore.mark(article.id))render();}});
+    dispose=mountIntensive(article,apiBase,content,{analysisPath:`/api/news/${encodeURIComponent(id)}/analyses`,hideNavigation:true,initialSectionId:saved?.sectionId,initialSentenceId:saved?.sentenceId,onPositionChange:(sectionId,sentenceId)=>savePosition(article,sectionId,sentenceId),onComplete:()=>{void completionStore.mark(article.id).then(()=>render()).catch(()=>render());}});
     node('news-title').focus({preventScroll:true});if(!saved)window.scrollTo({top:0,behavior:'instant'});
   } catch { if(request!==viewRequest)return;showList(false);status.textContent='文章暂时无法加载，请返回列表重试。';status.classList.remove('sr-only'); }
 }
@@ -178,4 +178,4 @@ function restore() {const id=new URL(location.href).searchParams.get('article');
 resumeLink.addEventListener('click',()=>{const progress=progressStore.read();if(progress?.itemId)void openArticle(progress.itemId,true,true);});
 node('news-back').addEventListener('click',()=>showList());search.addEventListener('input',render);more.addEventListener('click',()=>void load(true));retry.addEventListener('click',()=>void load());
 window.addEventListener('popstate',restore);void load();restore();setInterval(()=>{void refreshProgress();},10_000);
-void progressStore.load().then(()=>renderResume());
+void Promise.all([progressStore.load(), completionStore.load()]).then(()=>{renderResume();render();});

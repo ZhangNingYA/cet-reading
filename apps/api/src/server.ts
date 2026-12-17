@@ -24,7 +24,10 @@ import {
   deleteReadingProgress,
   getReadingProgress,
   isReadingProgressBoard,
+  listReadingCompletions,
+  parseReadingCompletionItemId,
   parseReadingProgressInput,
+  saveReadingCompletion,
   saveReadingProgress,
 } from './reading-progress-store.js';
 import {
@@ -240,6 +243,22 @@ app.delete<{ Params: { board: string } }>('/api/reading-progress/:board', async 
   if (!isReadingProgressBoard(request.params.board)) return reply.code(404).send({ error: 'reading_progress_board_not_found' });
   await deleteReadingProgress(request.params.board);
   return { ok: true };
+});
+
+app.get<{ Params: { board: string } }>('/api/reading-completions/:board', async (request, reply) => {
+  reply.header('Cache-Control', 'no-store');
+  if (!isReadingProgressBoard(request.params.board)) return reply.code(404).send({ error: 'reading_completion_board_not_found' });
+  return { completions: await listReadingCompletions(request.params.board) };
+});
+
+app.put<{ Params: { board: string; itemId: string } }>('/api/reading-completions/:board/:itemId', async (request, reply) => {
+  reply.header('Cache-Control', 'no-store');
+  if (!isReadingProgressBoard(request.params.board)) return reply.code(404).send({ error: 'reading_completion_board_not_found' });
+  const itemId = parseReadingCompletionItemId(request.params.itemId);
+  if (!itemId) return reply.code(400).send({ error: 'invalid_reading_completion' });
+  const completion = await saveReadingCompletion(request.params.board, itemId);
+  if (!completion) return reply.code(404).send({ error: 'reading_completion_target_not_found' });
+  return { completion };
 });
 
 app.get<{ Params: { id: string } }>('/api/papers/:id', async (request, reply) => {
