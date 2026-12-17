@@ -70,6 +70,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
   initialSectionId?: string;
   initialSentenceId?: string;
   onPositionChange?: (sectionId: string, sentenceId?: string) => void;
+  onComplete?: () => void;
 } = {}) {
   const controller = new AbortController();
   const ownedRequests = new Set<AnalysisRequest>();
@@ -91,6 +92,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
   let revealScrollY: number | null = null;
   let keepPanePosition = false;
   let lastShortcutTime = 0;
+  let completeNotified = false;
   let disposeSentenceChat: (() => void) | undefined;
   let sentenceChatElement: HTMLElement | undefined;
   let splitParagraph: { original: HTMLParagraphElement; continuation: HTMLParagraphElement | null } | null = null;
@@ -958,6 +960,10 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
         visible += Math.min(bounds.height, Math.max(0, window.innerHeight - bounds.top));
       }
       progress.value = total ? Math.round(visible / total * 100) : 0;
+      if (!completeNotified && documentColumn.getBoundingClientRect().bottom <= window.innerHeight + 24) {
+        completeNotified = true;
+        options.onComplete?.();
+      }
     });
   }
   const saveReadingPosition = () => {

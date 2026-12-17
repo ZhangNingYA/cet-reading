@@ -171,6 +171,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .news-card { display: flex; flex-direction: column; min-height: 184px; height: 100%; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); box-shadow: 0 7px 24px rgb(32 42 39 / .045); transition: border-color .15s, background .15s, box-shadow .15s, transform .15s; }
 .news-card:hover, .news-card:focus-visible { border-color: var(--panel-line); background: var(--paper-warm); box-shadow: 0 10px 28px rgb(32 42 39 / .08); transform: translateY(-2px); }
 .news-card-topline { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.news-card-read-indicator { flex: 0 0 9px; width: 9px; height: 9px; border: 1px solid var(--quiet); border-radius: 50%; background: transparent; }
+.news-card-read-indicator.is-read { border-color: #35a96a; background: #4bd486; box-shadow: 0 0 0 2px rgb(75 212 134 / .14), 0 0 10px rgb(75 212 134 / .7); }
 .news-card-kind { color: var(--accent-deep); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
 .news-card-study { margin-left: auto; color: var(--muted); font-size: 11px; letter-spacing: .02em; }
 .news-card-study-challenge { color: var(--accent-deep); }

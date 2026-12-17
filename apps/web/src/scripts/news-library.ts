@@ -1,5 +1,6 @@
 import { mountIntensive } from './intensive-reader';
 import { createReadingProgressStore } from './reading-progress';
+import { createReadingCompletionStore } from './reading-completion';
 
 const node = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const library = node<HTMLElement>('news-library'); const reader = node<HTMLElement>('news-reader');
@@ -16,6 +17,7 @@ type Batch = { scheduled_at:string; status:string };
 let articles: Summary[] = []; let batches: Batch[] = []; let cursor: string | null = null;
 const scheduledHours = [6,11,15];
 const progressStore = createReadingProgressStore(apiBase, 'news');
+const completionStore = createReadingCompletionStore('news');
 let dispose: (()=>void) | undefined; let viewRequest=0; let activeArticleId:string|null=null;
 const date = (time: string, options: Intl.DateTimeFormatOptions = {}) => new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',...options}).format(new Date(time));
 const difficulty = (value:string) => ({ CET6:'六级',NEEP:'考研',advanced:'进阶' }[value] || value);
@@ -89,7 +91,13 @@ function render() {
       for(const article of entries) {
       const link=element('a','news-card'); link.href=`?article=${encodeURIComponent(article.id)}`;
       const topline=element('div','news-card-topline');
-      topline.append(element('span','news-card-kind',article.selection_kind==='hot'?'热点':'阅读'),element('span',`news-card-study news-card-study-${article.study_profile}`,studyFit(article.study_profile)),element('span','news-card-arrow','↗'));
+      const read = completionStore.has(article.id);
+      const indicator = element('span', 'news-card-read-indicator');
+      indicator.setAttribute('role', 'img');
+      indicator.setAttribute('aria-label', read ? '已读完' : '未读完');
+      indicator.title = read ? '已读完' : '未读完';
+      indicator.classList.toggle('is-read', read);
+      topline.append(indicator,element('span','news-card-kind',article.selection_kind==='hot'?'热点':'阅读'),element('span',`news-card-study news-card-study-${article.study_profile}`,studyFit(article.study_profile)),element('span','news-card-arrow','↗'));
       const title=element('h3','news-card-title',article.title); title.lang='en';
       const topic=element('p','news-card-topic',article.news_label);
       const meta=element('p','news-card-meta',`${article.source_name} · ${difficulty(article.difficulty)} · ${article.word_count.toLocaleString()} 词`);
@@ -135,7 +143,7 @@ async function openArticle(id:string,writeHistory=false,resumePosition=false) {
     sourceLine.append(source,document.createTextNode(' · 授权：'),license);
     attribution.append(sourceLine,element('p','news-editorial-line',article.news_label),element('p','news-editorial-line',`学习定位：${studyFit(article.study_profile)} · ${article.study_reason}`),element('p','news-editorial-line',`选用原因：${article.selection_reason}`),element('p','news-editorial-line',`编辑处理：${article.editorial.note}`));
     const content=node('news-content');content.replaceChildren();
-    dispose=mountIntensive(article,apiBase,content,{analysisPath:`/api/news/${encodeURIComponent(id)}/analyses`,hideNavigation:true,initialSectionId:saved?.sectionId,initialSentenceId:saved?.sentenceId,onPositionChange:(sectionId,sentenceId)=>savePosition(article,sectionId,sentenceId)});
+    dispose=mountIntensive(article,apiBase,content,{analysisPath:`/api/news/${encodeURIComponent(id)}/analyses`,hideNavigation:true,initialSectionId:saved?.sectionId,initialSentenceId:saved?.sentenceId,onPositionChange:(sectionId,sentenceId)=>savePosition(article,sectionId,sentenceId),onComplete:()=>{if(completionStore.mark(article.id))render();}});
     node('news-title').focus({preventScroll:true});if(!saved)window.scrollTo({top:0,behavior:'instant'});
   } catch { if(request!==viewRequest)return;showList(false);status.textContent='文章暂时无法加载，请返回列表重试。';status.classList.remove('sr-only'); }
 }
