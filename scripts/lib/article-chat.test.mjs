@@ -6,7 +6,7 @@ import { ArticleChatRequestSchema, CHAT_CONTEXT_LIMIT, CHAT_QUESTION_LIMIT } fro
 
 const { buildArticleChatMessages, readArticleChatCompletion, registerArticleChat } =
   await tsImport('../../apps/api/src/article-chat.ts', import.meta.url);
-const config = { mode: 'ai', apiUrl: 'https://model.test/v1/', apiKey: 'test-secret', model: 'test-model', requestTimeoutMs: 1000 };
+const config = { mode: 'ai', apiUrl: 'https://model.test/v1/', apiKey: 'test-secret', model: 'test-model', chatModel: 'chat-model', requestTimeoutMs: 1000 };
 const context = { title: 'A current article', author: 'Writer', paragraphs: ['The first detail is important.', 'The final paragraph gives the conclusion.'], questions: [{ prompt: 'Why is this detail used?', options: [{ key: 'A', text: 'Evidence' }] }] };
 const body = { target: { kind: 'paper', id: 'paper-1', sectionId: 'section-1' }, question: '最后一段有什么作用？', history: [] };
 const jsonAnswer = text => new Response(JSON.stringify({ choices: [{ message: { content: text }, finish_reason: 'stop' }] }), { headers: { 'content-type': 'application/json' } });
@@ -74,10 +74,26 @@ test('chat endpoint reads article context by identity and streams a sanitized re
   assert.deepEqual(targets, [body.target]);
   assert.equal(calls[0].url, 'https://model.test/v1/chat/completions');
   const upstream = JSON.parse(calls[0].options.body);
-  assert.equal(upstream.model, config.model); assert.equal(upstream.stream, true);
+  assert.equal(upstream.model, config.chatModel); assert.equal(upstream.stream, true);
   assert.match(upstream.messages[1].content, /The first detail/);
   assert.deepEqual(events(response), [{ type: 'start' }, { type: 'delta', text: '第 2 段收束全文。' }, { type: 'done' }]);
   assert(!response.body.includes('test-secret'));
+});
+
+
+test('chat falls back to the configured analysis model when the chat alias is unavailable', async t => {
+  const app = await server(t);
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const body = JSON.parse(options.body); calls.push(body.model);
+    return body.model === 'chat-model'
+      ? new Response('unknown model', { status: 404 })
+      : jsonAnswer('回退模型回答。');
+  });
+  const response = await app.inject({ method: 'POST', url: '/api/article-chat', payload: body });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(calls, ['chat-model', 'test-model']);
+  assert.deepEqual(events(response).at(-1), { type: 'done' });
 });
 
 test('invalid, missing, oversized and unconfigured article requests never call the model or retain capacity', async t => {

@@ -21,7 +21,7 @@ import {
   saveSentenceChatExchange,
 } from './sentence-chat-store.js';
 
-type SentenceChatConfig = Pick<RuntimeConfig, 'mode' | 'apiUrl' | 'apiKey' | 'chatModel' | 'requestTimeoutMs'>;
+type SentenceChatConfig = Pick<RuntimeConfig, 'mode' | 'apiUrl' | 'apiKey' | 'model' | 'chatModel' | 'requestTimeoutMs'>;
 
 function recentHistory(messages: SentenceChatMessage[]) {
   const recent = messages.slice(-SENTENCE_CHAT_HISTORY_LIMIT);
@@ -54,23 +54,29 @@ export function buildSentenceChatMessages(context: SentenceChatContext, history:
 
 async function* answerSentenceChat(context: SentenceChatContext, history: SentenceChatMessage[], question: string, config: SentenceChatConfig, signal: AbortSignal) {
   const messages = buildSentenceChatMessages(context, history, question);
-  let response: Response | undefined;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      response = await fetch(`${config.apiUrl.replace(/\/+$/, '')}/chat/completions`, {
-        method: 'POST', signal,
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${config.apiKey}` },
-        body: JSON.stringify({ model: config.chatModel, messages, stream: true, temperature: 0.3 }),
-      });
-      if (response.ok) break;
-      await response.body?.cancel();
-      if (attempt || ![408, 429, 500, 502, 503, 504].includes(response.status)) throw new ArticleChatError('chat_unavailable');
-    } catch (error) {
-      if (signal.aborted || attempt || error instanceof ArticleChatError) throw error;
+  const models = [...new Set([config.chatModel, config.model].filter(Boolean))];
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await fetch(`${config.apiUrl.replace(/\/+$/, '')}/chat/completions`, {
+          method: 'POST', signal,
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${config.apiKey}` },
+          body: JSON.stringify({ model, messages, stream: true, temperature: 0.3 }),
+        });
+        if (response.ok) {
+          yield* readArticleChatCompletion(response);
+          return;
+        }
+        const modelUnavailable = [400, 404, 422].includes(response.status);
+        await response.body?.cancel();
+        if (modelUnavailable && model !== models.at(-1)) break;
+        if (attempt || ![408, 429, 500, 502, 503, 504].includes(response.status)) throw new ArticleChatError('chat_unavailable');
+      } catch (error) {
+        if (signal.aborted || attempt || error instanceof ArticleChatError) throw error;
+      }
     }
   }
-  if (!response?.ok) throw new ArticleChatError('chat_unavailable');
-  yield* readArticleChatCompletion(response);
+  throw new ArticleChatError('chat_unavailable');
 }
 
 export function registerSentenceChat(app: FastifyInstance, dependencies: { config: SentenceChatConfig; maxConcurrent?: number } ) {
@@ -99,7 +105,7 @@ export function registerSentenceChat(app: FastifyInstance, dependencies: { confi
     reply.header('Cache-Control', 'no-store');
     const parsed = SentenceChatRequestSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'invalid_chat_request' });
-    if (config.mode !== 'ai' || !config.apiUrl || !config.apiKey || !config.chatModel) return reply.code(503).send({ error: 'chat_unavailable' });
+    if (config.mode !== 'ai' || !config.apiUrl || !config.apiKey || (!config.chatModel && !config.model)) return reply.code(503).send({ error: 'chat_unavailable' });
     if (active >= maxConcurrent) return reply.code(429).send({ error: 'chat_busy' });
     const context = await getSentenceChatContext(parsed.data.sentenceId);
     if (!context) return reply.code(404).send({ error: 'sentence_not_found' });

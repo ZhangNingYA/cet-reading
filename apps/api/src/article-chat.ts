@@ -7,7 +7,7 @@ import {
   type ArticleChatContext, type ArticleChatRequest, type ArticleChatTarget, type ArticleChatEvent, type ArticleChatErrorCode,
 } from '@cet-reading/contracts/article-chat';
 
-type ChatConfig = Pick<RuntimeConfig, 'mode' | 'apiUrl' | 'apiKey' | 'model' | 'requestTimeoutMs'>;
+type ChatConfig = Pick<RuntimeConfig, 'mode' | 'apiUrl' | 'apiKey' | 'model' | 'chatModel' | 'requestTimeoutMs'>;
 export class ArticleChatError extends Error {
   constructor(readonly code: ArticleChatErrorCode) { super(code); }
 }
@@ -90,23 +90,29 @@ export async function* readArticleChatCompletion(response: Response): AsyncGener
 
 async function* answerArticle(context: ArticleChatContext, request: ArticleChatRequest, config: ChatConfig, signal: AbortSignal) {
   const messages = buildArticleChatMessages(context, request);
-  let response: Response | undefined;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      response = await fetch(`${config.apiUrl.replace(/\/+$/, '')}/chat/completions`, {
-        method: 'POST', signal,
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${config.apiKey}` },
-        body: JSON.stringify({ model: config.model, messages, stream: true, temperature: 0.3 }),
-      });
-      if (response.ok) break;
-      await response.body?.cancel();
-      if (attempt || ![408, 429, 500, 502, 503, 504].includes(response.status)) throw new ArticleChatError('chat_unavailable');
-    } catch (error) {
-      if (signal.aborted || attempt || error instanceof ArticleChatError) throw error;
+  const models = [...new Set([config.chatModel, config.model].filter(Boolean))];
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await fetch(`${config.apiUrl.replace(/\/+$/, '')}/chat/completions`, {
+          method: 'POST', signal,
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${config.apiKey}` },
+          body: JSON.stringify({ model, messages, stream: true, temperature: 0.3 }),
+        });
+        if (response.ok) {
+          yield* readArticleChatCompletion(response);
+          return;
+        }
+        const modelUnavailable = [400, 404, 422].includes(response.status);
+        await response.body?.cancel();
+        if (modelUnavailable && model !== models.at(-1)) break;
+        if (attempt || ![408, 429, 500, 502, 503, 504].includes(response.status)) throw new ArticleChatError('chat_unavailable');
+      } catch (error) {
+        if (signal.aborted || attempt || error instanceof ArticleChatError) throw error;
+      }
     }
   }
-  if (!response?.ok) throw new ArticleChatError('chat_unavailable');
-  yield* readArticleChatCompletion(response);
+  throw new ArticleChatError('chat_unavailable');
 }
 
 export function registerArticleChat(app: FastifyInstance, dependencies: {
