@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { Pool } from 'pg';
 import { readConfig } from '@cet-reading/contracts/config';
-import { NEWS_ARTICLES_PER_DAY, NEWS_ARTICLES_PER_SLOT, NEWS_HOURS, newsDay, newsSlot, nextNewsSlot, readNewsConfig, splitNewsParagraph, type NewsSelection } from '@cet-reading/contracts/news';
+import { NEWS_ARTICLES_PER_DAY, NEWS_ARTICLES_PER_SLOT, NEWS_HOURS, NEWS_MAX_ARTICLE_WORDS, NEWS_MIN_ARTICLE_WORDS, newsDay, newsSlot, nextNewsSlot, readNewsConfig, splitNewsParagraph, type NewsSelection } from '@cet-reading/contracts/news';
 import { loadCandidates, readArticle, digest, type Candidate } from './news-sources.js';
 import { selectNews, validateNewsPicks } from './news-selector.js';
 
@@ -75,8 +75,8 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
       const urls = new Set(allUrls.rows.map(item => item.source_url)); const hashes = new Set(allUrls.rows.map(item => item.content_hash));
       const fresh = candidates.filter(item => !urls.has(item.url));
       if (!fresh.length) throw new Error('No fresh licensed candidates: ' + failures.join('; '));
-      const minimumArticleWords = 420;
-      const maximumArticleWords = 1800;
+      const minimumArticleWords = NEWS_MIN_ARTICLE_WORDS;
+      const maximumArticleWords = NEWS_MAX_ARTICLE_WORDS;
       let result: Awaited<ReturnType<typeof selectNews>> | undefined;
       let selection: Awaited<ReturnType<typeof selectNews>>['selection'] | undefined;
       let checked: ReturnType<typeof validateNewsPicks> | undefined;
@@ -122,18 +122,18 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
         const fallback = fallbackArticles.flatMap(articles => [...articles.values()])
           .filter(article => article.wordCount >= minimumArticleWords && article.wordCount <= maximumArticleWords && !hashes.has(article.contentHash))
           .sort((a, b) => {
-            const routine = (wordCount: number) => wordCount >= 420 && wordCount <= 800 ? 0 : 1;
+            const routine = (wordCount: number) => wordCount >= NEWS_MIN_ARTICLE_WORDS && wordCount <= NEWS_MAX_ARTICLE_WORDS ? 0 : 1;
             return routine(a.wordCount) - routine(b.wordCount) || Math.abs(a.wordCount - 750) - Math.abs(b.wordCount - 750);
           })[0];
         if (fallback) {
-          const studyFit: NewsSelection['selections'][number]['studyFit'] = fallback.wordCount > 1200 ? 'challenge' : fallback.wordCount > 800 ? 'guided' : 'daily';
+          const studyFit: NewsSelection['selections'][number]['studyFit'] = 'daily';
           const pick: NewsSelection['selections'][number] = {
             candidateId: fallback.id,
             kind: 'curated' as const,
             difficulty: fallback.wordCount > 1000 ? 'NEEP' as const : 'CET6' as const,
             difficultyReason: `正文约 ${fallback.wordCount} 词，已通过来源正文核验，按篇幅和句法复杂度安排学习层级。`,
             studyFit,
-            studyFitReason: `这是历史挑战文章的替换材料，正文约 ${fallback.wordCount} 词，适合${studyFit === 'daily' ? '日常精读' : studyFit === 'guided' ? '配合提示阅读' : '分段挑战阅读'}。`,
+            studyFitReason: `这是历史文章的替换材料，正文约 ${fallback.wordCount} 词，已通过五项日常精读检查。`,
             topic: '英语综合阅读',
             eventKey: `study-replacement-${digest(fallback.url).slice(0, 20)}`,
             eventAt: null,

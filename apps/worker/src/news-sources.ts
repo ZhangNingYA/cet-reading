@@ -29,6 +29,7 @@ export const sources: readonly NewsSource[] = [
 export type Candidate = { id: string; title: string; url: string; author: string; publishedAt: string; source: NewsSource; feedHtml: string; excerpt: string };
 export type ArticleShape = {
   paragraphCount: number;
+  substantiveParagraphCount: number;
   sentenceCount: number;
   averageSentenceWords: number;
   sentenceP90Words: number;
@@ -44,12 +45,14 @@ const wordCount = (text: string) => text.match(/[A-Za-z]+(?:['’\-][A-Za-z]+)*/
 
 export function measureArticleShape(paragraphs: string[]): ArticleShape {
   const sentences = paragraphs.flatMap(paragraph => splitNewsParagraph(paragraph));
+  const paragraphWordCounts = paragraphs.map(wordCount);
   const lengths = sentences.map(wordCount).filter(length => length > 0).sort((a, b) => a - b);
   const p90Index = Math.max(0, Math.ceil(lengths.length * 0.9) - 1);
   const connectorPattern = /\b(?:although|because|however|therefore|while|whereas|yet|instead|rather|for example|according to|researchers?|stud(?:y|ies)|evidence|as a result|on the other hand)\b/giu;
   const connectorCount = paragraphs.reduce((count, paragraph) => count + (paragraph.match(connectorPattern)?.length ?? 0), 0);
   return {
     paragraphCount: paragraphs.length,
+    substantiveParagraphCount: paragraphWordCounts.filter(length => length >= 20).length,
     sentenceCount: lengths.length,
     averageSentenceWords: lengths.length ? Math.round((lengths.reduce((sum, length) => sum + length, 0) / lengths.length) * 10) / 10 : 0,
     sentenceP90Words: lengths[p90Index] ?? 0,

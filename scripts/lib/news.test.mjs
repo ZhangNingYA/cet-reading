@@ -19,14 +19,22 @@ test('each daily news slot accepts one selected article',()=>{
   assert.equal(NewsSelectionSchema.safeParse({selections:[pick],shortfall:''}).success,true);
   assert.equal(NewsSelectionSchema.safeParse({selections:[pick,{...pick,candidateId:'c2',eventKey:'another-event'}],shortfall:''}).success,false);
 });
-test('study profiles keep routine articles within a readable length range',()=>{
+test('all published articles use the same daily reading length range',()=>{
   const routine={...pick,kind:'curated',eventAt:null,evidenceIds:[],studyFit:'daily'};
   const long={...article,wordCount:1200};
   assert.equal(validate([routine],undefined,new Map()).chosen.length,1);
   assert.equal(validate([routine],new Map([['c1',long]]),new Map()).chosen.length,0);
   assert.equal(validate([{...routine,studyFit:'guided'}],new Map([['c1',{...article,wordCount:1500}]]),new Map()).chosen.length,0);
-  assert.equal(validate([{...routine,studyFit:'challenge'}],new Map([['c1',{...article,wordCount:1800}]]),new Map()).chosen.length,1);
+  assert.equal(validate([{...routine,studyFit:'challenge'}],new Map([['c1',{...article,wordCount:800}]]),new Map()).chosen.length,1);
   assert.equal(validate([{...routine,studyFit:'challenge'}],new Map([['c1',{...article,wordCount:1801}]]),new Map()).chosen.length,0);
+});
+test('article validation rejects shallow structure and anecdotal explanations',()=>{
+  const shape={paragraphCount:5,substantiveParagraphCount:5,sentenceCount:20,averageSentenceWords:20,sentenceP90Words:30,longSentenceRate:0.1,connectorCount:3};
+  const structured={...article,wordCount:600,shape};
+  assert.equal(validate([pick],new Map([['c1',structured]])).chosen.length,1);
+  assert.equal(validate([pick],new Map([['c1',{...structured,shape:{...shape,substantiveParagraphCount:4}}]])).chosen.length,0);
+  assert.equal(validate([pick],new Map([['c1',{...structured,shape:{...shape,connectorCount:1}}]])).chosen.length,0);
+  assert.equal(validate([pick],new Map([['c1',{...structured,shape:{...shape,averageSentenceWords:14}}]])).chosen.length,0);
 });
 test('article shape exposes the structural signals used to match CET6 reading prose',()=>{
   assert.deepEqual(CET6_ARTICLE_PROFILE.carefulReadingWords,[420,455]);
