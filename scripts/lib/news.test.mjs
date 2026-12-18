@@ -21,9 +21,10 @@ test('each daily news slot accepts one selected article',()=>{
 });
 test('all published articles use the same daily reading length range',()=>{
   const routine={...pick,kind:'curated',eventAt:null,evidenceIds:[],studyFit:'daily'};
-  const long={...article,wordCount:1200};
+  const long={...article,wordCount:1200,shape:{paragraphCount:8,substantiveParagraphCount:7,sentenceCount:24,averageSentenceWords:24,sentenceP90Words:34,longSentenceRate:0.1,connectorCount:5}};
   assert.equal(validate([routine],undefined,new Map()).chosen.length,1);
-  assert.equal(validate([routine],new Map([['c1',long]]),new Map()).chosen.length,0);
+  assert.equal(validate([routine],new Map([['c1',long]]),new Map()).chosen.length,1);
+  assert.equal(validate([routine],new Map([['c1',{...long,shape:{...long.shape,connectorCount:2}}]]),new Map()).chosen.length,0);
   assert.equal(validate([{...routine,studyFit:'guided'}],new Map([['c1',{...article,wordCount:1500}]]),new Map()).chosen.length,0);
   assert.equal(validate([{...routine,studyFit:'challenge'}],new Map([['c1',{...article,wordCount:800}]]),new Map()).chosen.length,1);
   assert.equal(validate([{...routine,studyFit:'challenge'}],new Map([['c1',{...article,wordCount:1801}]]),new Map()).chosen.length,0);

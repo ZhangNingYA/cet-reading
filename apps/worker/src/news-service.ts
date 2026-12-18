@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { Pool } from 'pg';
 import { readConfig } from '@cet-reading/contracts/config';
-import { NEWS_ARTICLES_PER_DAY, NEWS_ARTICLES_PER_SLOT, NEWS_HOURS, NEWS_MAX_ARTICLE_WORDS, NEWS_MIN_ARTICLE_WORDS, newsDay, newsSlot, nextNewsSlot, readNewsConfig, splitNewsParagraph, type NewsSelection } from '@cet-reading/contracts/news';
+import { NEWS_ARTICLES_PER_DAY, NEWS_ARTICLES_PER_SLOT, NEWS_HOURS, NEWS_LONG_ARTICLE_WORDS, NEWS_MAX_ARTICLE_WORDS, NEWS_MIN_ARTICLE_WORDS, newsDay, newsSlot, nextNewsSlot, readNewsConfig, splitNewsParagraph, type NewsSelection } from '@cet-reading/contracts/news';
 import { loadCandidates, readArticle, digest, type Candidate } from './news-sources.js';
 import { selectNews, validateNewsPicks } from './news-selector.js';
 
@@ -126,7 +126,7 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
             return routine(a.wordCount) - routine(b.wordCount) || Math.abs(a.wordCount - 750) - Math.abs(b.wordCount - 750);
           })[0];
         if (fallback) {
-          const studyFit: NewsSelection['selections'][number]['studyFit'] = 'daily';
+          const studyFit: NewsSelection['selections'][number]['studyFit'] = fallback.wordCount > NEWS_LONG_ARTICLE_WORDS ? 'guided' : 'daily';
           const pick: NewsSelection['selections'][number] = {
             candidateId: fallback.id,
             kind: 'curated' as const,

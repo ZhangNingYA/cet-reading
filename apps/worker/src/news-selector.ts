@@ -1,4 +1,4 @@
-import { NEWS_ARTICLES_PER_SLOT, NEWS_MAX_ARTICLE_WORDS, NEWS_MIN_ARTICLE_PARAGRAPHS, NEWS_MIN_ARTICLE_WORDS, NEWS_MIN_CONNECTORS, NEWS_SELECTOR_PROMPT, NewsSelectionSchema, timely, type NewsSelection } from '@cet-reading/contracts/news';
+import { NEWS_ARTICLES_PER_SLOT, NEWS_LONG_ARTICLE_WORDS, NEWS_LONG_MIN_CONNECTORS, NEWS_LONG_MIN_PARAGRAPHS, NEWS_LONG_MIN_SENTENCES, NEWS_LONG_MIN_SUBSTANTIVE_PARAGRAPHS, NEWS_MAX_ARTICLE_WORDS, NEWS_MIN_ARTICLE_PARAGRAPHS, NEWS_MIN_ARTICLE_WORDS, NEWS_MIN_CONNECTORS, NEWS_SELECTOR_PROMPT, NewsSelectionSchema, timely, type NewsSelection } from '@cet-reading/contracts/news';
 import type { RuntimeConfig } from '@cet-reading/contracts/config';
 import { readArticle, searchNews, type Article, type Candidate, type Evidence } from './news-sources.js';
 
@@ -24,15 +24,20 @@ export function validateNewsPicks(selection: NewsSelection, articles: Map<string
     const article = articles.get(pick.candidateId);
     const fail = (reason: string) => rejected.push(`${article?.title || pick.candidateId}: ${reason}`);
     if (!article) { fail('AI 未读取或未能核验完整正文'); continue; }
-    if (article.wordCount < NEWS_MIN_ARTICLE_WORDS || article.wordCount > NEWS_MAX_ARTICLE_WORDS) { fail('文章必须为 450–800 词，保持六级日常精读长度'); continue; }
+    if (article.wordCount < NEWS_MIN_ARTICLE_WORDS || article.wordCount > NEWS_MAX_ARTICLE_WORDS) { fail('文章必须为 450–1200 词'); continue; }
     if (article.wordCount > maximumArticleWords) { fail(`文章超过 ${maximumArticleWords} 词上限`); continue; }
     if (article.shape) {
-      if (article.shape.paragraphCount < NEWS_MIN_ARTICLE_PARAGRAPHS) { fail('正文段落至少需要 5 段，保证文章有完整展开结构'); continue; }
-      if (article.shape.substantiveParagraphCount < NEWS_MIN_ARTICLE_PARAGRAPHS) { fail('有效正文段落不足 5 段，标题或短句不能代替文章展开'); continue; }
-      if (article.shape.sentenceCount < 10) { fail('正文句子过少，接近新闻快讯而不是可精读文章'); continue; }
-      if (article.shape.averageSentenceWords < 16 || article.shape.averageSentenceWords > 28) { fail('平均句长偏离六级阅读常见范围'); continue; }
+      const longArticle = article.wordCount > NEWS_LONG_ARTICLE_WORDS;
+      const minimumParagraphs = longArticle ? NEWS_LONG_MIN_PARAGRAPHS : NEWS_MIN_ARTICLE_PARAGRAPHS;
+      const minimumSubstantiveParagraphs = longArticle ? NEWS_LONG_MIN_SUBSTANTIVE_PARAGRAPHS : NEWS_MIN_ARTICLE_PARAGRAPHS;
+      const minimumSentences = longArticle ? NEWS_LONG_MIN_SENTENCES : 10;
+      const minimumConnectors = longArticle ? NEWS_LONG_MIN_CONNECTORS : NEWS_MIN_CONNECTORS;
+      if (article.shape.paragraphCount < minimumParagraphs) { fail(`正文段落不足 ${minimumParagraphs} 段，文章展开不够`); continue; }
+      if (article.shape.substantiveParagraphCount < minimumSubstantiveParagraphs) { fail(`有效正文段落不足 ${minimumSubstantiveParagraphs} 段，标题或短句不能代替文章展开`); continue; }
+      if (article.shape.sentenceCount < minimumSentences) { fail('正文句子过少，接近新闻快讯而不是可精读文章'); continue; }
+      if (article.shape.averageSentenceWords < 16 || article.shape.averageSentenceWords > 30) { fail('平均句长偏离六级阅读常见范围'); continue; }
       if (article.shape.longSentenceRate > 0.35) { fail('超长句比例过高，句法负担集中'); continue; }
-      if (article.shape.connectorCount < NEWS_MIN_CONNECTORS) { fail('解释性连接不足，文章更像人物轶事或事实罗列'); continue; }
+      if (article.shape.connectorCount < minimumConnectors) { fail('解释性连接不足，文章更像人物轶事或事实罗列'); continue; }
     }
     if (used.has(article.url) || hashes.has(article.contentHash) || events.has(pick.eventKey.toLowerCase().trim())) { fail('重复正文或事件'); continue; }
     const proofs = [...new Set(pick.evidenceIds)].map(id => evidence.get(id)).filter((item): item is Evidence => Boolean(item));

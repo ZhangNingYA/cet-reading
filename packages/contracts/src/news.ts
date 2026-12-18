@@ -6,9 +6,14 @@ export const NEWS_ARTICLES_PER_SLOT = 1;
 export const NEWS_ARTICLES_PER_DAY = NEWS_HOURS.length * NEWS_ARTICLES_PER_SLOT;
 export const NEWS_STUDY_FITS = ['daily', 'guided', 'challenge'] as const;
 export const NEWS_MIN_ARTICLE_WORDS = 450;
-export const NEWS_MAX_ARTICLE_WORDS = 800;
+export const NEWS_MAX_ARTICLE_WORDS = 1200;
+export const NEWS_LONG_ARTICLE_WORDS = 800;
 export const NEWS_MIN_ARTICLE_PARAGRAPHS = 5;
 export const NEWS_MIN_CONNECTORS = 2;
+export const NEWS_LONG_MIN_PARAGRAPHS = 7;
+export const NEWS_LONG_MIN_SUBSTANTIVE_PARAGRAPHS = 6;
+export const NEWS_LONG_MIN_SENTENCES = 20;
+export const NEWS_LONG_MIN_CONNECTORS = 4;
 export type NewsStudyFit = typeof NEWS_STUDY_FITS[number];
 /**
  * Measured from the CET6 reading corpus stored under data/papers/cet6.
@@ -79,7 +84,7 @@ export function readNewsConfig(env: NodeJS.ProcessEnv = process.env) {
 
 export const NEWS_SELECTOR_PROMPT = `你是英语学习网站的新闻编辑。服务器提供真实联网工具，不能凭记忆编造新闻、日期、正文、许可或热度。
 每个时段只选 1 篇，每天共 3 篇。每篇文章都必须同时通过以下五项检查，否则放弃该候选，不用其他学习层级放宽条件。
-1. 正文 450–800 词，至少 5 个完整正文段落，平均句长约 16–28 词。
+1. 正文 450–1200 词。450–800 词的文章至少 5 个完整正文段落；超过 800 词的文章至少 7 个完整正文段落、20 句和 4 个解释性连接信号，必须有更充分的展开结构。平均句长约 16–30 词。
 2. 文章围绕一个明确的普遍问题或观点展开，不是当天事件的简单记录。
 3. 文章用至少两类材料推进解释，例如研究、数据、案例、历史变化、专家观点或生活场景，并在结尾回到主旨、影响或后果。
 4. 读者不需要先认识大量人物、机构、政治背景或专业术语才能读懂。明星关系、采访轶事、名人宣传、品牌内容和产品推广不选。
@@ -94,4 +99,4 @@ hot 优先在批次截止时间前 24 小时内发布，必要时放宽到 48 �
 英文必须来自原站。全文来源保留完整原文，摘录来源只保留连续的原文重点段落，不能改写、拼接或生成替代正文，并保留标题、署名、日期和原文链接。TIME 按单用户学习用途使用；The Conversation、BBC、Newsweek、The Guardian 等来源按摘录模式使用。不能绕过付费墙；许可有特殊例外、第三方署名稿授权不明，跳过。
 难度至少相当于六级：从实际复杂句、词汇及论证层次判断，并在 difficultyReason 指出正文中的具体例子；不要仅因生僻专名判为难。普通学习文章允许七天内发表，hot 仍需满足 48 小时和两家独立媒体证据。不能为了凑数降低标准。
 避免 recentArticles 已收录的 URL、正文和事件。eventKey 使用简短稳定的英文事件描述，不用当前批次时间；同一新闻换个措辞也不能重选。
-最终只输出 JSON：{ "selections": [{ "candidateId":"...", "kind":"curated|hot", "difficulty":"CET6|NEEP|advanced", "difficultyReason":"中文具体依据", "studyFit":"daily", "studyFitReason":"中文说明文章如何通过五项检查", "topic":"中文话题", "eventKey":"稳定英文事件标识", "eventAt":"ISO UTC 实际事件/新进展时间或 null（curated可空）", "evidenceIds":["..."], "reason":"中文选取原因，hot要说明新进展及证据" }], "shortfall":"没有合格文章时说明原因；选到一篇则为空字符串" }。不要输出正文、精读、翻译。`;
+最终只输出 JSON：{ "selections": [{ "candidateId":"...", "kind":"curated|hot", "difficulty":"CET6|NEEP|advanced", "difficultyReason":"中文具体依据", "studyFit":"daily|guided", "studyFitReason":"中文说明文章如何通过五项检查，超过 800 词时说明额外结构质量", "topic":"中文话题", "eventKey":"稳定英文事件标识", "eventAt":"ISO UTC 实际事件/新进展时间或 null（curated可空）", "evidenceIds":["..."], "reason":"中文选取原因，hot要说明新进展及证据" }], "shortfall":"没有合格文章时说明原因；选到一篇则为空字符串" }。不要输出正文、精读、翻译。`;
