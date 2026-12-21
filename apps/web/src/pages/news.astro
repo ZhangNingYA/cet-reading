@@ -3,11 +3,8 @@ import Layout from '../layouts/Layout.astro';
 const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
 ---
 <Layout title="每日新闻 · CET Reading" bodyClass="news-page">
-  <section class="library-section container news-library" id="news-library" data-api-base={apiBase} aria-labelledby="library-title">
-    <div class="library-heading">
-      <div class="section-heading"><div class="library-title-line"><h1 id="library-title">每日新闻</h1><span class="paper-count" id="news-count"></span></div></div>
-      <div class="library-toolbar"><label class="paper-search"><span class="sr-only">搜索文章或话题</span><input id="news-search" type="search" placeholder="搜索文章或话题" autocomplete="off" /></label></div>
-    </div>
+  <section class="gemini-news-shell news-library" id="news-library" data-api-base={apiBase} aria-labelledby="library-title">
+    <div class="gemini-news-heading"><div class="gemini-news-title"><h1 id="library-title">每日新闻</h1><span class="paper-count" id="news-count"></span></div><label class="gemini-search"><span class="sr-only">搜索文章、来源或话题</span><input id="news-search" type="search" placeholder="搜索文章、来源或话题..." autocomplete="off" /></label></div>
     <div class="news-hero">
       <div class="news-resume" id="news-resume" hidden>
         <button class="news-resume-link" id="news-resume-link" type="button">
@@ -17,8 +14,7 @@ const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
       </div>
       <aside class="news-daily-card" aria-label="今日学习"><span class="news-daily-kicker">今日学习</span><strong id="news-daily-status">按未读优先开始</strong><span id="news-daily-detail">选择一篇文章开始阅读</span></aside>
     </div>
-    <p class="news-intro" id="news-intro">按未读优先显示，选择一篇文章开始阅读。</p>
-    <div class="news-filters" role="group" aria-label="新闻筛选">
+    <div class="gemini-news-filters news-filters" role="group" aria-label="新闻筛选">
       <button type="button" class="news-filter is-active" data-filter-status="all" aria-pressed="true">全部</button>
       <button type="button" class="news-filter" data-filter-status="unread" aria-pressed="false">未开始</button>
       <button type="button" class="news-filter" data-filter-status="reading" aria-pressed="false">进行中</button>
@@ -27,7 +23,7 @@ const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
       <label class="news-select-label"><span class="sr-only">难度</span><select id="news-difficulty-filter"><option value="">全部难度</option><option value="CET6">六级</option><option value="NEEP">考研</option><option value="advanced">进阶</option></select></label>
     </div>
     <p id="news-status" role="status" class="sr-only"></p>
-    <div id="news-list" aria-busy="true"><div class="paper-skeleton" aria-hidden="true"><span></span><span></span><span></span></div></div>
+    <div id="news-list" class="gemini-feed" aria-busy="true"><div class="paper-skeleton" aria-hidden="true"><span></span><span></span><span></span></div></div>
     <button id="news-more" class="text-link" type="button" hidden>更早的文章</button>
     <button id="news-retry" class="text-link" type="button" hidden>重试</button>
     <noscript><p>请启用 JavaScript，以加载文章。</p></noscript>
