@@ -1,0 +1,245 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+body {
+  background-color: #f6f7f4;
+  background-image:
+    radial-gradient(
+      ellipse 80% 420px at 18% -60px,
+      rgba(13, 110, 82, 0.085),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 70% 380px at 88% -40px,
+      rgba(217, 198, 158, 0.16),
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 60% 320px at 50% 100%,
+      rgba(13, 110, 82, 0.04),
+      transparent 75%
+    );
+  background-attachment: fixed;
+  color: #1a2421;
+  font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+body.theme-paper {
+  background-color: #f3ede0;
+  background-image:
+    radial-gradient(
+      ellipse 80% 420px at 18% -60px,
+      rgba(13, 110, 82, 0.06),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 70% 380px at 88% -40px,
+      rgba(186, 158, 110, 0.18),
+      transparent 68%
+    );
+}
+/* Rich Hero editorial gradient & botanical plate */
+.hero-editorial {
+  background: linear-gradient(125deg, #ffffff 0%, #f3f9f6 48%, #e6f2ec 100%);
+  border: 1px solid rgba(13, 110, 82, 0.18);
+  box-shadow:
+    0 14px 34px -18px rgba(13, 110, 82, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.btn-forest-gradient {
+  background: linear-gradient(135deg, #0d6e52 0%, #128565 100%);
+  box-shadow: 0 6px 16px -6px rgba(13, 110, 82, 0.45);
+}
+.btn-forest-gradient:hover {
+  background: linear-gradient(135deg, #09523d 0%, #0d6e52 100%);
+}
+/* Card surfaces: multi-stop pastel/sage/ivory gradients with gradient borders (no solid accent stripe) */
+.card-surface-default {
+  background:
+    linear-gradient(135deg, #ffffff 0%, #fbfcfb 58%, #f2f7f4 100%) padding-box,
+    linear-gradient(
+        135deg,
+        rgba(13, 110, 82, 0.12),
+        rgba(215, 224, 219, 0.65),
+        rgba(13, 110, 82, 0.14)
+      )
+      border-box;
+  border: 1px solid transparent;
+}
+.card-surface-reading {
+  background:
+    linear-gradient(135deg, #fffdf8 0%, #fbf5e8 55%, #f4ece0 100%) padding-box,
+    linear-gradient(
+        135deg,
+        rgba(196, 146, 58, 0.28),
+        rgba(232, 213, 176, 0.7),
+        rgba(196, 146, 58, 0.22)
+      )
+      border-box;
+  border: 1px solid transparent;
+}
+.card-surface-completed {
+  background:
+    linear-gradient(135deg, #f4faf7 0%, #ebf5f0 55%, #f6f4ec 100%) padding-box,
+    linear-gradient(
+        135deg,
+        rgba(13, 110, 82, 0.28),
+        rgba(176, 210, 194, 0.75),
+        rgba(13, 110, 82, 0.2)
+      )
+      border-box;
+  border: 1px solid transparent;
+}
+/* Soft radial mask for decorative SVG background plates */
+.plate-mask {
+  -webkit-mask-image: radial-gradient(
+    ellipse 85% 95% at 96% 50%,
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.55) 45%,
+    transparent 82%
+  );
+  mask-image: radial-gradient(
+    ellipse 85% 95% at 96% 50%,
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.55) 45%,
+    transparent 82%
+  );
+}
+.plate-mask-corner {
+  -webkit-mask-image: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.9) 0%,
+    rgba(0, 0, 0, 0.35) 55%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.9) 0%,
+    rgba(0, 0, 0, 0.35) 55%,
+    transparent 100%
+  );
+}
+/* Soft fading date divider hairlines */
+.divider-fade-right {
+  background: linear-gradient(
+    to right,
+    rgba(13, 110, 82, 0.22),
+    rgba(228, 232, 229, 0.7) 40%,
+    transparent 100%
+  );
+}
+.divider-fade-left {
+  background: linear-gradient(
+    to left,
+    rgba(13, 110, 82, 0.22),
+    rgba(228, 232, 229, 0.7) 50%,
+    transparent 100%
+  );
+}
+.pattern-reader-paper {
+  background-image: url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%230D6E52' fill-opacity='0.025'%3E%3Ccircle cx='12' cy='18' r='0.8'/%3E%3Ccircle cx='46' cy='10' r='0.7'/%3E%3Ccircle cx='68' cy='42' r='0.8'/%3E%3Ccircle cx='28' cy='62' r='0.7'/%3E%3Ccircle cx='62' cy='70' r='0.6'/%3E%3C/g%3E%3C/svg%3E");
+}
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5d0;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9fb0a8;
+}
+/* Highlighted vocabulary word inside reader */
+.vocab-word {
+  border-bottom: 1.5px dashed #0d6e52;
+  background-color: rgba(13, 110, 82, 0.08);
+  padding: 0 3px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.vocab-word:hover,
+.vocab-word.active {
+  background-color: rgba(13, 110, 82, 0.2);
+  color: #09523d;
+}
+/* Progress ring animation */
+.progress-ring-circle {
+  transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+/* Smooth card lift */
+.article-card {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease,
+    border-color 0.22s ease;
+}
+.article-card:hover {
+  transform: translateY(-2.5px);
+  box-shadow:
+    0 16px 34px -14px rgba(13, 110, 82, 0.16),
+    0 4px 10px -4px rgba(0, 0, 0, 0.04);
+}
+.article-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 10px 26px -10px rgba(13, 110, 82, 0.12),
+    0 2px 6px -2px rgba(0, 0, 0, 0.04);
+  border-color: #b9d4c9;
+}
+/* Reader slide-over */
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0.9;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+.animate-slide-in {
+  animation: slideInRight 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+/* Toast animation */
+@keyframes toastUp {
+  from {
+    transform: translate(-50%, 16px);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+}
+.animate-toast {
+  animation: toastUp 0.24s ease-out forwards;
+}
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 420px) {
+  .status-tab {
+    padding-inline: 6px;
+  }
+  #sourceFilter {
+    max-width: 44vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-slide-in,
+  .animate-toast {
+    animation: none;
+  }
+}

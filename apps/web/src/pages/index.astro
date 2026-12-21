@@ -1,19 +1,29 @@
 ---
-import Layout from '../layouts/Layout.astro';
+import Layout from '../layouts/Editorial.astro';
 import { homeSections } from '../data/sections';
 import '../styles/home.css';
 const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
 const labels: Record<string, string> = { cet4: '四级', cet6: '六级', postgraduate: '考研英语', news: '每日新闻' };
 ---
-<Layout>
+<Layout title="CET Reading · 英语阅读"><main class="max-w-[940px] w-full mx-auto px-4 sm:px-6 py-7 sm:py-10 flex-1">
   <section class="home-section container" data-home data-api-base={apiBase} aria-labelledby="home-title">
-    <header class="home-heading"><p class="home-kicker">CET Reading</p><h1 id="home-title">学习工作台</h1><p class="home-heading-note">从上次阅读的位置继续，或选择今天要练习的内容。</p></header>
+    <h1 id="home-title" class="text-2xl sm:text-[28px] font-bold tracking-tight mb-6">学习工作台</h1>
     <div class="home-hero-grid">
-      <section class="continue-card" aria-labelledby="continue-title"><div class="card-kicker">继续阅读</div><div class="continue-empty" id="continue-empty"><h2 id="continue-title">还没有阅读记录</h2><p>选择一篇文章开始，下一次回来可以从这里继续。</p><a class="button button-primary" href="/news/">开始阅读 <span aria-hidden="true">→</span></a></div><div class="continue-content" id="continue-content" hidden><h2 id="continue-title-active"></h2><p id="continue-meta"></p><a class="button button-primary" id="continue-link" href="/news/">继续阅读 <span aria-hidden="true">→</span></a></div></section>
-      <section class="daily-card" aria-labelledby="daily-title"><div class="card-kicker">今日学习</div><h2 id="daily-title">今天的阅读状态</h2><div class="daily-stats" aria-live="polite"><div><strong id="stat-done">—</strong><span>已完成文章</span></div><div><strong id="stat-reading">—</strong><span>进行中文章</span></div><div><strong id="stat-unread">—</strong><span>未开始文章</span></div><div><strong id="stat-words">—</strong><span>累计阅读词数</span></div></div></section>
+      <section class="hero-editorial relative overflow-hidden rounded-2xl p-6 sm:p-7" aria-label="继续阅读">        <svg class="plate-mask pointer-events-none absolute right-0 top-0 h-full w-80 text-forest/15" viewBox="0 0 320 180" fill="none" aria-hidden="true">
+          <circle cx="275" cy="90" r="64" stroke="currentColor" stroke-width="1"/>
+          <circle cx="275" cy="90" r="96" stroke="currentColor" stroke-width="0.8" stroke-dasharray="3 4"/>
+          <circle cx="275" cy="90" r="128" stroke="currentColor" stroke-width="0.6"/>
+          <path d="M195 160 C215 110, 245 78, 298 48" stroke="currentColor" stroke-width="1.2"/>
+          <path d="M225 128 C212 115, 210 100, 224 94 C232 106, 232 118, 225 128 Z" fill="currentColor" fill-opacity="0.22"/>
+          <path d="M248 100 C244 82, 250 68, 265 66 C266 82, 260 94, 248 100 Z" fill="currentColor" fill-opacity="0.2"/>
+          <path d="M236 116 C250 112, 264 118, 268 130 C254 134, 242 128, 236 116 Z" fill="currentColor" fill-opacity="0.16"/>
+          <path d="M270 76 C284 74, 296 80, 302 92 C288 94, 276 88, 270 76 Z" fill="currentColor" fill-opacity="0.15"/>
+        </svg>
+<div class="relative z-10"><span class="text-xs text-forest font-semibold">继续阅读</span><div class="continue-empty" id="continue-empty"><h2 id="continue-title">还没有阅读记录</h2><p>选择一篇文章开始，下一次回来可以从这里继续。</p><a class="btn-forest-gradient inline-flex rounded-xl px-5 py-2.5 text-sm text-white gap-2" href="/news/">开始阅读 <span aria-hidden="true">→</span></a></div><div class="continue-content" id="continue-content" hidden><h2 id="continue-title-active"></h2><p id="continue-meta"></p><a class="btn-forest-gradient inline-flex rounded-xl px-5 py-2.5 text-sm text-white gap-2" id="continue-link" href="/news/">继续阅读 <span aria-hidden="true">→</span></a></div></div></section>
+
     </div>
     <section class="home-block" aria-labelledby="sections-title"><div class="block-heading"><h2 id="sections-title">学习入口</h2><span>按内容选择下一步</span></div><div class="study-entry-grid" id="study-entries">{homeSections.map(section => <a class="section-entry" href={`/${section.slug}/`} data-study-entry={section.slug}><span class="study-entry-top"><strong>{labels[section.slug]}</strong><span aria-hidden="true">→</span></span><span class="study-entry-stat" data-entry-stat={section.slug}>正在读取</span><span class="study-entry-action">{section.slug === 'news' ? '开始阅读' : '继续练习'} <span aria-hidden="true">↗</span></span></a>)}</div></section>
     <section class="home-block updates-block" aria-labelledby="updates-title"><div class="block-heading"><h2 id="updates-title">最近更新</h2><a href="/news/">查看每日新闻 →</a></div><div class="home-empty" id="updates-empty">正在读取最新内容</div><div class="updates-list" id="updates-list" hidden></div></section>
   </section>
-</Layout>
+</main></Layout>
 <script>import '../scripts/home';</script>

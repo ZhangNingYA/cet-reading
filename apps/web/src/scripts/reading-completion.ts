@@ -54,6 +54,11 @@ export function createReadingCompletionStore(apiBase: string, board: string) {
   return {
     has: (itemId: string) => completed.has(itemId),
     load,
+    unmark: async (itemId: string) => {
+      const response = await fetch(`${apiBase}/api/reading-completions/${encodeURIComponent(board)}/${encodeURIComponent(itemId)}`, { method:'DELETE', signal:AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error('Reading completion update failed');
+      completed.delete(itemId);
+    },
     mark: async (itemId: string) => {
       if (completed.has(itemId)) return false;
       completed.add(itemId);

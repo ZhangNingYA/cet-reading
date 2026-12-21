@@ -28,6 +28,7 @@ import {
   parseReadingCompletionItemId,
   parseReadingProgressInput,
   saveReadingCompletion,
+  clearNewsCompletion,
   saveReadingProgress,
 } from './reading-progress-store.js';
 import {
@@ -249,6 +250,13 @@ app.get<{ Params: { board: string } }>('/api/reading-completions/:board', async 
   reply.header('Cache-Control', 'no-store');
   if (!isReadingProgressBoard(request.params.board)) return reply.code(404).send({ error: 'reading_completion_board_not_found' });
   return { completions: await listReadingCompletions(request.params.board) };
+});
+
+app.delete<{ Params: { itemId: string } }>('/api/reading-completions/news/:itemId', async (request, reply) => {
+  const id = parseReadingCompletionItemId(request.params.itemId);
+  if (!id) return reply.code(400).send({ error: 'invalid_reading_completion' });
+  await clearNewsCompletion(id);
+  return reply.code(204).send();
 });
 
 app.put<{ Params: { board: string; itemId: string } }>('/api/reading-completions/:board/:itemId', async (request, reply) => {

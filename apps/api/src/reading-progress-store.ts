@@ -128,3 +128,7 @@ export async function saveReadingCompletion(board: ReadingProgressBoard, itemId:
   );
   return result.rows[0] ?? null;
 }
+
+export async function clearNewsCompletion(itemId: string) {
+  await pool.query("DELETE FROM reading_completions WHERE board = 'news' AND item_id = $1", [itemId]);
+}
