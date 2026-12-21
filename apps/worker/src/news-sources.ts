@@ -105,6 +105,25 @@ function selectExcerpt(paragraphs: string[]) {
   return selected;
 }
 
+function selectCore(paragraphs: string[], maximumWordCount: number) {
+  const words = (text: string) => text.match(/[A-Za-z]+(?:['’\-][A-Za-z]+)*/g)?.length ?? 0;
+  if (words(paragraphs.join(' ')) <= maximumWordCount) return paragraphs;
+  const selected: string[] = [];
+  let remaining = maximumWordCount;
+  for (const paragraph of paragraphs) {
+    if (remaining <= 0) break;
+    const paragraphWords = paragraph.match(/[A-Za-z]+(?:['’\-][A-Za-z]+|[^A-Za-z\s]*)?/g) ?? [];
+    if (paragraphWords.length <= remaining) {
+      selected.push(paragraph);
+      remaining -= paragraphWords.length;
+    } else {
+      selected.push(paragraphWords.slice(0, remaining).join(' '));
+      remaining = 0;
+    }
+  }
+  return selected;
+}
+
 export function parseCandidates(raw: string, source: NewsSource, cutoff: Date): Candidate[] {
   const parsed = xml.parse(raw);
   const items = parsed?.rss?.channel?.item ?? parsed?.feed?.entry ?? [];
@@ -156,8 +175,7 @@ export async function readArticle(candidate: Candidate, minimumWordCount = 350, 
   const originParagraphs = editorialParagraphs(bodyHtml,candidate.source);
   const feedParagraphs = editorialParagraphs(candidate.feedHtml,candidate.source);
   // Publish the full origin body for full-text sources. Excerpt sources retain selected original paragraphs.
-  const paragraphs = candidate.source.access === 'full' ? originParagraphs : selectExcerpt(originParagraphs);
-  if (paragraphs.length < 5) throw new Error('Incomplete or very short feed body');
+  const paragraphs = selectCore(candidate.source.access === 'full' ? originParagraphs : selectExcerpt(originParagraphs), maximumWordCount);
   if (!body.length) throw new Error('Original article body selector is unavailable');
   const pageText = comparable(originParagraphs.join(' '));
   const substantive = feedParagraphs.filter(text => text.split(/\s+/).length >= 8);

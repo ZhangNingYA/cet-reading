@@ -1,4 +1,4 @@
-import { NEWS_ARTICLES_PER_SLOT, NEWS_LONG_ARTICLE_WORDS, NEWS_LONG_MIN_CONNECTORS, NEWS_LONG_MIN_PARAGRAPHS, NEWS_LONG_MIN_SENTENCES, NEWS_LONG_MIN_SUBSTANTIVE_PARAGRAPHS, NEWS_MAX_ARTICLE_WORDS, NEWS_MIN_ARTICLE_PARAGRAPHS, NEWS_MIN_ARTICLE_WORDS, NEWS_MIN_CONNECTORS, NEWS_SELECTOR_PROMPT, NewsSelectionSchema, timely, type NewsSelection } from '@cet-reading/contracts/news';
+import { NEWS_ARTICLES_PER_SLOT, NEWS_MAX_ARTICLE_WORDS, NEWS_MIN_ARTICLE_WORDS, NEWS_SELECTOR_PROMPT, NewsSelectionSchema, timely, type NewsSelection } from '@cet-reading/contracts/news';
 import type { RuntimeConfig } from '@cet-reading/contracts/config';
 import { readArticle, searchNews, type Article, type Candidate, type Evidence } from './news-sources.js';
 
@@ -17,7 +17,7 @@ function reportingPublisher(item: Evidence) {
   // Agency announcements and university press releases verify facts, but are not independent reporting.
   return !/(?:^|\.)(?:gov|edu)(?:\.[a-z]{2})?$|\.ac\.[a-z]{2}$/.test(host) && !['eurekalert.org','www.eurekalert.org'].includes(host);
 }
-export function validateNewsPicks(selection: NewsSelection, articles: Map<string, Article>, evidence: Map<string, Evidence>, cutoff: Date, recentEvents: Set<string>, maximumArticleWords = NEWS_MAX_ARTICLE_WORDS) {
+export function validateNewsPicks(selection: NewsSelection, articles: Map<string, Article>, evidence: Map<string, Evidence>, cutoff: Date, recentEvents: Set<string>, maximumArticleWords = NEWS_MAX_ARTICLE_WORDS, scheduledAt = cutoff) {
   const chosen: { article: Article; pick: NewsSelection['selections'][number]; evidence: Evidence[] }[] = [];
   const rejected: string[] = []; const used = new Set<string>(); const hashes = new Set<string>(); const events = new Set(recentEvents);
   for (const pick of selection.selections) {
@@ -26,27 +26,22 @@ export function validateNewsPicks(selection: NewsSelection, articles: Map<string
     if (!article) { fail('AI 未读取或未能核验完整正文'); continue; }
     if (article.wordCount < NEWS_MIN_ARTICLE_WORDS || article.wordCount > NEWS_MAX_ARTICLE_WORDS) { fail('文章必须为 450–1200 词'); continue; }
     if (article.wordCount > maximumArticleWords) { fail(`文章超过 ${maximumArticleWords} 词上限`); continue; }
-    if (article.shape) {
-      const longArticle = article.wordCount > NEWS_LONG_ARTICLE_WORDS;
-      const minimumParagraphs = longArticle ? NEWS_LONG_MIN_PARAGRAPHS : NEWS_MIN_ARTICLE_PARAGRAPHS;
-      const minimumSubstantiveParagraphs = longArticle ? NEWS_LONG_MIN_SUBSTANTIVE_PARAGRAPHS : NEWS_MIN_ARTICLE_PARAGRAPHS;
-      const minimumSentences = longArticle ? NEWS_LONG_MIN_SENTENCES : 10;
-      const minimumConnectors = longArticle ? NEWS_LONG_MIN_CONNECTORS : NEWS_MIN_CONNECTORS;
-      if (article.shape.paragraphCount < minimumParagraphs) { fail(`正文段落不足 ${minimumParagraphs} 段，文章展开不够`); continue; }
-      if (article.shape.substantiveParagraphCount < minimumSubstantiveParagraphs) { fail(`有效正文段落不足 ${minimumSubstantiveParagraphs} 段，标题或短句不能代替文章展开`); continue; }
-      if (article.shape.sentenceCount < minimumSentences) { fail('正文句子过少，接近新闻快讯而不是可精读文章'); continue; }
-      if (article.shape.averageSentenceWords < 16 || article.shape.averageSentenceWords > 30) { fail('平均句长偏离六级阅读常见范围'); continue; }
-      if (article.shape.longSentenceRate > 0.35) { fail('超长句比例过高，句法负担集中'); continue; }
-      if (article.shape.connectorCount < minimumConnectors) { fail('解释性连接不足，文章更像人物轶事或事实罗列'); continue; }
-    }
+    const shanghaiHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', hour: '2-digit', hour12: false }).format(scheduledAt));
+    const expectedCategory = shanghaiHour === 6 ? 'major_hot' : shanghaiHour === 11 ? 'ai_watch' : shanghaiHour === 15 ? 'healthy_life' : null;
+    if (expectedCategory && pick.category !== expectedCategory) { fail(`当前时段必须选择 ${expectedCategory}`); continue; }
     if (used.has(article.url) || hashes.has(article.contentHash) || events.has(pick.eventKey.toLowerCase().trim())) { fail('重复正文或事件'); continue; }
     const proofs = [...new Set(pick.evidenceIds)].map(id => evidence.get(id)).filter((item): item is Evidence => Boolean(item));
-    if (pick.kind === 'hot') {
+    if (pick.category === 'major_hot') {
+      if (pick.kind !== 'hot') { fail('热门大新闻必须标记为 hot'); continue; }
       if (!timely(article.publishedAt, cutoff, 48) || !pick.eventAt || !timely(pick.eventAt, cutoff, 48)) { fail('发表或事件时间不满足 48 小时时效要求'); continue; }
       if (proofs.length !== new Set(pick.evidenceIds).size || new Set(proofs.filter(reportingPublisher).map(item => publisherGroup(item.publisherUrl))).size < 2) { fail('缺少两家真实独立媒体的近期证据'); continue; }
       if (proofs.some(item => !timely(item.publishedAt, cutoff, 48))) { fail('热度证据超出时间范围'); continue; }
-    } else if (!timely(article.publishedAt, cutoff, 7*24)) { fail('阅读材料超过七天'); continue; }
-    used.add(article.url); hashes.add(article.contentHash); events.add(pick.eventKey.toLowerCase().trim()); chosen.push({ article, pick, evidence: pick.kind === 'hot' ? proofs : [] });
+    } else if (pick.category === 'ai_watch') {
+      if (pick.kind !== 'curated') { fail('AI 观察文章必须标记为 curated'); continue; }
+      if (!timely(article.publishedAt, cutoff, 7*24)) { fail('AI 观察文章超过七天'); continue; }
+      if (new Set(proofs.filter(reportingPublisher).map(item => publisherGroup(item.publisherUrl))).size < 2) { fail('AI 观察文章缺少至少两家独立媒体同期报道'); continue; }
+    } else if (!timely(article.publishedAt, cutoff, 7*24)) { fail('生活健康文章超过七天'); continue; }
+    used.add(article.url); hashes.add(article.contentHash); events.add(pick.eventKey.toLowerCase().trim()); chosen.push({ article, pick, evidence: pick.category === 'major_hot' || pick.category === 'ai_watch' ? proofs : [] });
   }
   return { chosen, rejected };
 }
