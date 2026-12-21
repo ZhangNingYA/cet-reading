@@ -6,7 +6,7 @@ const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
 const labels: Record<string, string> = { cet4: '四级', cet6: '六级', postgraduate: '考研英语', news: '每日新闻' };
 ---
 <Layout>
-  <section class="home-dashboard home-section container" data-home data-api-base={apiBase} aria-labelledby="home-title">
+  <section class="home-section container home-dashboard" data-home data-api-base={apiBase} aria-labelledby="home-title">
     <header class="home-heading"><p class="home-kicker">CET Reading</p><h1 id="home-title">学习工作台</h1><p class="home-heading-note">从上次阅读的位置继续，或选择今天要练习的内容。</p></header>
     <div class="home-hero-grid">
       <section class="continue-card" aria-labelledby="continue-title"><div class="card-kicker">继续阅读</div><div class="continue-empty" id="continue-empty"><h2 id="continue-title">还没有阅读记录</h2><p>选择一篇文章开始，下一次回来可以从这里继续。</p><a class="button button-primary" href="/news/">开始阅读 <span aria-hidden="true">→</span></a></div><div class="continue-content" id="continue-content" hidden><h2 id="continue-title-active"></h2><p id="continue-meta"></p><a class="button button-primary" id="continue-link" href="/news/">继续阅读 <span aria-hidden="true">→</span></a></div></section>
