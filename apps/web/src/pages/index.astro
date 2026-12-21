@@ -2,37 +2,19 @@
 import Layout from '../layouts/Layout.astro';
 import { homeSections } from '../data/sections';
 import '../styles/home.css';
-
 const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
-const collections: Record<string, { label: string; note: string }> = {
-  cet4: { label: '英语四级', note: '历年真题' },
-  cet6: { label: '英语六级', note: '历年真题' },
-  postgraduate: { label: '考研英语', note: '英语一 / 英语二' },
-  news: { label: '每日新闻', note: '每天三篇 · 主流英文资讯' },
-};
+const labels: Record<string, string> = { cet4: '四级', cet6: '六级', postgraduate: '考研英语', news: '每日新闻' };
 ---
-
 <Layout>
-  <section class="home-section container" aria-labelledby="home-title" data-home data-api-base={apiBase}>
-    <header class="home-introduction">
-      <h1 id="home-title">每天，读懂一点<span>。</span></h1>
-      <p>从一份真题，或一篇感兴趣的文章开始。</p>
-    </header>
-
-    <nav class="home-collections" id="reading-sections" aria-label="阅读板块">
-      {homeSections.map(section => (
-        <a class="section-entry" href={`/${section.slug}/`}>
-          <span class="home-entry-label">{collections[section.slug].label}</span>
-          <span class="home-entry-meta">
-            <span class="home-entry-note" data-board-note={section.slug}>{collections[section.slug].note}</span>
-          </span>
-          <span class="home-entry-arrow" aria-hidden="true">↗</span>
-        </a>
-      ))}
-    </nav>
-
+  <section class="home-dashboard container" data-home data-api-base={apiBase} aria-labelledby="home-title">
+    <header class="home-heading"><p class="home-kicker">CET Reading</p><h1 id="home-title">学习工作台</h1><p class="home-heading-note">从上次阅读的位置继续，或选择今天要练习的内容。</p></header>
+    <div class="home-hero-grid">
+      <section class="continue-card" aria-labelledby="continue-title"><div class="card-kicker">继续阅读</div><div class="continue-empty" id="continue-empty"><h2 id="continue-title">还没有阅读记录</h2><p>选择一篇文章开始，下一次回来可以从这里继续。</p><a class="button button-primary" href="/news/">开始阅读 <span aria-hidden="true">→</span></a></div><div class="continue-content" id="continue-content" hidden><h2 id="continue-title-active"></h2><p id="continue-meta"></p><a class="button button-primary" id="continue-link" href="/news/">继续阅读 <span aria-hidden="true">→</span></a></div></section>
+      <section class="daily-card" aria-labelledby="daily-title"><div class="card-kicker">今日学习</div><h2 id="daily-title">今天的阅读状态</h2><div class="daily-stats" aria-live="polite"><div><strong id="stat-done">—</strong><span>已完成文章</span></div><div><strong id="stat-reading">—</strong><span>进行中文章</span></div><div><strong id="stat-unread">—</strong><span>未开始文章</span></div><div><strong id="stat-words">—</strong><span>累计阅读词数</span></div></div></section>
+    </div>
+    <section class="home-block" aria-labelledby="sections-title"><div class="block-heading"><h2 id="sections-title">学习入口</h2><span>按内容选择下一步</span></div><div class="study-entry-grid" id="study-entries">{homeSections.map(section => <a class="study-entry" href={`/${section.slug}/`} data-study-entry={section.slug}><span class="study-entry-top"><strong>{labels[section.slug]}</strong><span aria-hidden="true">→</span></span><span class="study-entry-stat" data-entry-stat={section.slug}>正在读取</span><span class="study-entry-action">{section.slug === 'news' ? '开始阅读' : '继续练习'} <span aria-hidden="true">↗</span></span></a>)}</div></section>
+    <div class="home-lower-grid"><section class="home-block lower-block" id="recent" aria-labelledby="recent-title"><div class="block-heading"><h2 id="recent-title">最近阅读</h2></div><div class="home-empty" id="recent-empty">还没有阅读记录，选择一篇文章开始。</div><div id="recent-list" hidden></div></section><section class="home-block lower-block" id="favorites" aria-labelledby="favorites-title"><div class="block-heading"><h2 id="favorites-title">收藏文章</h2></div><div class="home-empty">还没有收藏文章</div></section></div>
+    <section class="home-block updates-block" aria-labelledby="updates-title"><div class="block-heading"><h2 id="updates-title">最近更新</h2><a href="/news/">查看每日新闻 →</a></div><div class="home-empty" id="updates-empty">正在读取最新内容</div><div class="updates-list" id="updates-list" hidden></div></section>
   </section>
 </Layout>
-<script>
-  import '../scripts/home';
-</script>
+<script>import '../scripts/home';</script>

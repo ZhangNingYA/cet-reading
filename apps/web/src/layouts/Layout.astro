@@ -54,16 +54,17 @@ const isHome = Astro.url.pathname === '/';
         <a class="brand" href="/" aria-label="CET Reading 首页">
           <span class="brand-name"><span class="brand-initials">CET</span><span class="brand-divider" aria-hidden="true">/</span><span class="brand-word">reading</span></span>
         </a>
-        {!isHome && (
-          <nav class="site-nav" aria-label="网站导航">
-            <a href="/">首页</a>
+        <nav class="site-nav" aria-label="网站导航">
+            <a href="/" aria-current={isHome ? 'page' : undefined}>首页</a>
             {homeSections.map((section) => (
               <a href={`/${section.slug}/`} aria-current={Astro.url.pathname === `/${section.slug}/` ? 'page' : undefined}>{section.label}</a>
             ))}
+            <a href="/#favorites">收藏</a>
+            <a href="/#recent">阅读记录</a>
             <a class="site-nav-search" href="/news/#news-search">搜索</a>
             <a class="site-nav-admin" href="/admin/analysis/" aria-current={Astro.url.pathname.startsWith('/admin/') ? 'page' : undefined} title="打开精读管理">管理</a>
-          </nav>
-        )}
+            <span class="site-nav-account" aria-label="当前账号">账号</span>
+        </nav>
         <details class="site-appearance" data-site-appearance>
           <summary aria-label="阅读设置"><span class="appearance-dot" aria-hidden="true"></span>阅读设置<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></summary>
           <div class="appearance-panel" role="group" aria-label="全站配色">
@@ -77,6 +78,13 @@ const isHome = Astro.url.pathname === '/';
         </details>
       </div>
     </header>
+    <nav class="mobile-bottom-nav" aria-label="移动端导航">
+      <a href="/" aria-current={isHome ? 'page' : undefined}><span aria-hidden="true">⌂</span>首页</a>
+      <a href="/news/" aria-current={Astro.url.pathname === '/news/' ? 'page' : undefined}><span aria-hidden="true">▤</span>新闻</a>
+      <a href="/#favorites"><span aria-hidden="true">♡</span>收藏</a>
+      <a href="/#recent"><span aria-hidden="true">◷</span>记录</a>
+      <a href="/#favorites"><span aria-hidden="true">○</span>我的</a>
+    </nav>
     <main id="content"><slot /></main>
   </body>
 </html>

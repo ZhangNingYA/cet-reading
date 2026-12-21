@@ -8,7 +8,7 @@ const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
       <div class="section-heading"><div class="library-title-line"><h1 id="library-title">每日新闻</h1><span class="paper-count" id="news-count"></span></div></div>
       <div class="library-toolbar"><label class="paper-search"><span class="sr-only">搜索文章或话题</span><input id="news-search" type="search" placeholder="搜索文章或话题" autocomplete="off" /></label></div>
     </div>
-    <p class="news-intro">每天 3 篇精选文章，按你的学习进度排列</p>
+    <p class="news-intro" id="news-intro">按未读优先显示，选择一篇文章开始阅读。</p>
     <div class="news-filters" role="group" aria-label="新闻筛选">
       <button type="button" class="news-filter is-active" data-filter-status="all" aria-pressed="true">全部</button>
       <button type="button" class="news-filter" data-filter-status="unread" aria-pressed="false">未开始</button>
