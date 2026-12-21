@@ -39,6 +39,17 @@ const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
       <header class="reader-heading">
         <p class="news-meta" id="news-meta"></p><h1 id="news-title" lang="en" tabindex="-1"></h1><p class="news-topic" id="news-topic"></p>
         <div class="news-reader-actions" role="group" aria-label="阅读操作"><button type="button" class="button button-primary" id="news-start-reading">开始精读</button><button type="button" class="button button-outline" id="news-normal-reading">普通阅读</button><button type="button" class="button button-outline" id="news-favorite">收藏</button></div>
+        <details class="news-reading-settings" id="news-reading-settings">
+          <summary>阅读设置</summary>
+          <div class="news-reading-settings-panel" role="group" aria-label="文章阅读设置">
+            <span>正文大小</span>
+            <button type="button" data-news-reader-size="small">小</button>
+            <button type="button" data-news-reader-size="medium">中</button>
+            <button type="button" data-news-reader-size="large">大</button>
+            <span>版式</span>
+            <button type="button" id="news-reader-width">宽版阅读</button>
+          </div>
+        </details>
         <p class="news-analysis-status" id="news-analysis-status" role="status" aria-live="polite"></p>
         <details class="news-info" id="news-info"><summary>文章信息</summary><div class="news-attribution" id="news-attribution"></div></details>
       </header>

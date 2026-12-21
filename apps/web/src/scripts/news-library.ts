@@ -8,6 +8,8 @@ const list = node<HTMLElement>('news-list'); const status = node<HTMLElement>('n
 const search = node<HTMLInputElement>('news-search'); const more = node<HTMLButtonElement>('news-more'); const retry = node<HTMLButtonElement>('news-retry');
 const resume = node<HTMLElement>('news-resume'); const resumeLink = node<HTMLButtonElement>('news-resume-link');
 const startReading = node<HTMLButtonElement>('news-start-reading'); const normalReading = node<HTMLButtonElement>('news-normal-reading'); const favoriteButton = node<HTMLButtonElement>('news-favorite');
+const readerSizeButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-news-reader-size]')];
+const readerWidthButton = node<HTMLButtonElement>('news-reader-width');
 const filterButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-filter-status]')];
 const sourceFilter = node<HTMLSelectElement>('news-source-filter'); const difficultyFilter = node<HTMLSelectElement>('news-difficulty-filter');
 const apiBase = library.dataset.apiBase || '';
@@ -26,6 +28,15 @@ let statusFilter = 'all';
 const difficulty = (value:string) => ({ CET6:'六级',NEEP:'考研',advanced:'进阶' }[value] || value);
 const studyFit = (value:string) => ({ daily:'日常精读',guided:'辅助阅读',challenge:'进阶挑战' }[value] || '辅助阅读');
 function element<K extends keyof HTMLElementTagNameMap>(tag:K,className:string,text?:string) { const el=document.createElement(tag); el.className=className; if(text!==undefined) el.textContent=text; return el; }
+function applyNewsReaderPreferences() {
+  const size = localStorage.getItem('cet-reading:news-reader-size') || 'medium';
+  document.documentElement.dataset.newsReaderSize = size;
+  readerSizeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.newsReaderSize === size)));
+  const wide = localStorage.getItem('cet-reading:news-reader-wide') === '1';
+  document.body.classList.toggle('news-reader-wide', wide);
+  readerWidthButton?.setAttribute('aria-pressed', String(wide));
+  if (readerWidthButton) readerWidthButton.textContent = wide ? '窄版阅读' : '宽版阅读';
+}
 function readingStatus(value: Progress, completed: boolean) {
   if (completed) return '已完成';
   const total=Number(value.analysis_total??0); const cached=Number(value.analysis_cached??0);
@@ -191,10 +202,13 @@ async function refreshProgress() {
 function restore() {const id=new URL(location.href).searchParams.get('article');if(id)void openArticle(id);else showList(false);}
 startReading.addEventListener('click',()=>document.getElementById('news-content')?.scrollIntoView({behavior:'smooth',block:'start'}));
 normalReading.addEventListener('click',()=>document.getElementById('news-content')?.classList.toggle('is-normal-reading'));
+readerSizeButtons.forEach(button=>button.addEventListener('click',()=>{localStorage.setItem('cet-reading:news-reader-size',button.dataset.newsReaderSize||'medium');applyNewsReaderPreferences();}));
+readerWidthButton.addEventListener('click',()=>{localStorage.setItem('cet-reading:news-reader-wide',document.body.classList.contains('news-reader-wide')?'0':'1');applyNewsReaderPreferences();});
 favoriteButton.addEventListener('click',()=>{ if (!activeArticleId) return; const key=`cet-reading:favorite:${activeArticleId}`; const active=localStorage.getItem(key)==='1'; if (active) localStorage.removeItem(key); else localStorage.setItem(key,'1'); favoriteButton.setAttribute('aria-pressed',String(!active)); favoriteButton.textContent=!active?'已收藏':'收藏'; });
 resumeLink.addEventListener('click',()=>{const progress=progressStore.read();if(progress?.itemId)void openArticle(progress.itemId,true,true);});
 node('news-back').addEventListener('click',()=>showList());search.addEventListener('input',render);more.addEventListener('click',()=>void load(true));retry.addEventListener('click',()=>void load());
 window.addEventListener('popstate',restore);void load();restore();setInterval(()=>{void refreshProgress();},10_000);
+applyNewsReaderPreferences();
 filterButtons.forEach(button=>button.addEventListener('click',()=>{statusFilter=button.dataset.filterStatus||'all';filterButtons.forEach(item=>{const active=item===button;item.classList.toggle('is-active',active);item.setAttribute('aria-pressed',String(active));});render();}));
 sourceFilter.addEventListener('change',render); difficultyFilter.addEventListener('change',render);
 void Promise.all([progressStore.load(), completionStore.load()]).then(()=>{renderResume();render();});
