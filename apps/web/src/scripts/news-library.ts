@@ -7,6 +7,7 @@ const library = node<HTMLElement>('news-library'); const reader = node<HTMLEleme
 const list = node<HTMLElement>('news-list'); const status = node<HTMLElement>('news-status');
 const search = node<HTMLInputElement>('news-search'); const more = node<HTMLButtonElement>('news-more'); const retry = node<HTMLButtonElement>('news-retry');
 const resume = node<HTMLElement>('news-resume'); const resumeLink = node<HTMLButtonElement>('news-resume-link');
+const startReading = node<HTMLButtonElement>('news-start-reading'); const normalReading = node<HTMLButtonElement>('news-normal-reading'); const favoriteButton = node<HTMLButtonElement>('news-favorite');
 const filterButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-filter-status]')];
 const sourceFilter = node<HTMLSelectElement>('news-source-filter'); const difficultyFilter = node<HTMLSelectElement>('news-difficulty-filter');
 const apiBase = library.dataset.apiBase || '';
@@ -25,16 +26,6 @@ let statusFilter = 'all';
 const difficulty = (value:string) => ({ CET6:'六级',NEEP:'考研',advanced:'进阶' }[value] || value);
 const studyFit = (value:string) => ({ daily:'日常精读',guided:'辅助阅读',challenge:'进阶挑战' }[value] || '辅助阅读');
 function element<K extends keyof HTMLElementTagNameMap>(tag:K,className:string,text?:string) { const el=document.createElement(tag); el.className=className; if(text!==undefined) el.textContent=text; return el; }
-function progressText(value: Progress, empty = '') {
-  const total=Number(value.analysis_total??0); const cached=Math.min(total,Number(value.analysis_cached??0));
-  if (!total) return empty;
-  const states:string[]=[];
-  const pending=Number(value.analysis_pending??0); const running=Number(value.analysis_running??0);
-  if (pending) states.push(`${pending} 条排队`);
-  if (running) states.push(`${running} 条生成中`);
-  const percentage=((cached/total)*100).toFixed(1);
-  return `精读缓存 ${cached}/${total}（${percentage}%）${states.length?` · ${states.join(' · ')}`:''}`;
-}
 function readingStatus(value: Progress, completed: boolean) {
   if (completed) return '已完成';
   const total=Number(value.analysis_total??0); const cached=Number(value.analysis_cached??0);
@@ -86,7 +77,10 @@ async function json(path:string) {
 }
 function render() {
   const query=search.value.trim().toLowerCase(); const visible=articles.filter(item=>{const completed=completionStore.has(item.id);return matchesStatus(item,completed)&&(!sourceFilter.value||item.source_name===sourceFilter.value)&&(!difficultyFilter.value||item.difficulty===difficultyFilter.value)&&`${item.title} ${item.topic} ${item.source_name}`.toLowerCase().includes(query);});
-  list.replaceChildren(); list.setAttribute('aria-busy','false'); node('news-count').textContent=visible.length?`${visible.length} 篇`:''; renderResume();
+  list.replaceChildren(); list.setAttribute('aria-busy','false'); node('news-count').textContent=visible.length?`${visible.length} 篇`:'';
+  const doneCount=articles.filter(item=>completionStore.has(item.id)).length; const currentCount=articles.filter(item=>!completionStore.has(item.id)&&progressStore.read()?.itemId===item.id).length;
+  node('news-daily-status').textContent=doneCount===articles.length&&articles.length ? '今天已完成' : `还有 ${Math.max(0, articles.length-doneCount)} 篇未完成`;
+  node('news-daily-detail').textContent=currentCount ? '继续当前文章，完成今天的阅读' : `${doneCount} 篇已完成 · ${articles.length} 篇已更新`; renderResume();
   const dayKey=(time:string)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(time));
   const days=[...new Set(batches.map(batch=>dayKey(batch.scheduled_at)))].sort().reverse();
   for(const day of days) {
@@ -107,6 +101,8 @@ function render() {
       const link=element('a','news-card'); link.href=`?article=${encodeURIComponent(article.id)}`;
       const topline=element('div','news-card-topline');
       const read = completionStore.has(article.id);
+      const inProgress = !read && progressStore.read()?.itemId === article.id;
+      link.classList.add(read ? 'news-card--completed' : inProgress ? 'news-card--in-progress' : 'news-card--not-started');
       const indicator = element('span', 'news-card-read-indicator');
       indicator.setAttribute('role', 'img');
       indicator.setAttribute('aria-label', read ? '已读完' : '未读完');
@@ -117,9 +113,7 @@ function render() {
       title.title=article.title;
       const topic=element('p','news-card-topic',article.topic);
       const meta=element('p','news-card-meta',`${article.source_name} · ${difficulty(article.difficulty)} · ${article.word_count.toLocaleString()} 词 · ${studyFit(article.study_profile)}`);
-      const progress=progressText(article);
       link.append(topline,title,topic,meta);
-      if(progress) link.append(element('p','news-card-progress',progress));
       link.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();void openArticle(article.id,true);}); body.append(link);
       }
       if(batch?.status==='running') body.append(element('p','news-batch-note','正在选取文章…'));
@@ -152,7 +146,8 @@ async function openArticle(id:string,writeHistory=false,resumePosition=false) {
     node('news-title').textContent=article.title;
     node('news-meta').textContent=`${article.selection_kind==='hot'?'热点':'阅读'} · ${difficulty(article.difficulty)} · ${article.source_name} · ${article.word_count.toLocaleString()} 词 · 约 ${Math.max(1,Math.ceil(article.word_count/180))} 分钟`;
     node('news-topic').textContent=article.topic;
-    node<HTMLElement>('news-analysis-status').textContent=progressText(article,'精读缓存暂未开始');
+    favoriteButton.setAttribute('aria-pressed', String(localStorage.getItem(`cet-reading:favorite:${article.id}`) === '1')); favoriteButton.textContent = favoriteButton.getAttribute('aria-pressed') === 'true' ? '已收藏' : '收藏';
+    node<HTMLElement>('news-analysis-status').textContent=Number(article.analysis_total ?? 0) ? '可以开始精读' : '内容准备中';
     const attribution=node('news-attribution'); attribution.replaceChildren();
     const sourceLine=element('p','news-editorial-line');
     sourceLine.append(document.createTextNode(`来源：${article.author} · `));
@@ -182,10 +177,10 @@ async function refreshProgress() {
     if (!cursor) cursor=data.nextCursor??null;
     if (activeArticleId) {
       const current=articles.find(article=>article.id===activeArticleId);
-      if (current) node<HTMLElement>('news-analysis-status').textContent=progressText(current,'精读缓存暂未开始');
+      if (current) node<HTMLElement>('news-analysis-status').textContent=Number(current.analysis_total ?? 0) ? '可以开始精读' : '内容准备中';
       else {
         const detail=await json(`/api/news/${encodeURIComponent(activeArticleId)}`);
-        if (activeArticleId) node<HTMLElement>('news-analysis-status').textContent=progressText(detail,'精读缓存暂未开始');
+        if (activeArticleId) node<HTMLElement>('news-analysis-status').textContent=Number(detail.analysis_total ?? 0) ? '可以开始精读' : '内容准备中';
       }
     }
     render();
@@ -194,6 +189,9 @@ async function refreshProgress() {
   }
 }
 function restore() {const id=new URL(location.href).searchParams.get('article');if(id)void openArticle(id);else showList(false);}
+startReading.addEventListener('click',()=>document.getElementById('news-content')?.scrollIntoView({behavior:'smooth',block:'start'}));
+normalReading.addEventListener('click',()=>document.getElementById('news-content')?.classList.toggle('is-normal-reading'));
+favoriteButton.addEventListener('click',()=>{ if (!activeArticleId) return; const key=`cet-reading:favorite:${activeArticleId}`; const active=localStorage.getItem(key)==='1'; if (active) localStorage.removeItem(key); else localStorage.setItem(key,'1'); favoriteButton.setAttribute('aria-pressed',String(!active)); favoriteButton.textContent=!active?'已收藏':'收藏'; });
 resumeLink.addEventListener('click',()=>{const progress=progressStore.read();if(progress?.itemId)void openArticle(progress.itemId,true,true);});
 node('news-back').addEventListener('click',()=>showList());search.addEventListener('input',render);more.addEventListener('click',()=>void load(true));retry.addEventListener('click',()=>void load());
 window.addEventListener('popstate',restore);void load();restore();setInterval(()=>{void refreshProgress();},10_000);

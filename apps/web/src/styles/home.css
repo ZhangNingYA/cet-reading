@@ -37,3 +37,10 @@
 .update-row small { flex: 0 0 auto; color: #5f6c66; }
 @media (max-width: 800px) { .home-dashboard { width: calc(100% - 36px); padding-top: 30px; } .home-hero-grid, .home-lower-grid { grid-template-columns: 1fr; } .study-entry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .home-dashboard { width: calc(100% - 28px); padding-bottom: 100px; } .continue-card, .daily-card { padding: 21px; } .study-entry-grid { gap: 8px; } .study-entry { min-height: 130px; padding: 14px; } .study-entry-top { font-size: 15px; } .home-heading-note { font-size: 14px; } }
+/* Updated reading-product visual system */
+.home-page { --canvas: #f5f7f6; --paper: #fff; --panel: #eef3f1; --line: #dce5e1; --ink: #17221f; --muted: #5b6963; --quiet: #7c8984; --accent: #167a63; --accent-deep: #0f5b4a; --accent-pale: #e5f3ee; }
+.continue-card { color: #fff; border-color: #173a32; border-radius: 16px; background: #173a32; }
+.continue-card .card-kicker, .continue-card h2 { color: #fff; }
+.continue-card p { color: #d7ebe4; }
+.continue-card .button-primary { color: #173a32; border-color: #9de1c7; background: #9de1c7; }
+.daily-card, .study-entry, .lower-block, .updates-block { border-radius: 12px; }

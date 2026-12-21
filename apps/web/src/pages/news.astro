@@ -8,6 +8,16 @@ const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
       <div class="section-heading"><div class="library-title-line"><h1 id="library-title">每日新闻</h1><span class="paper-count" id="news-count"></span></div></div>
       <div class="library-toolbar"><label class="paper-search"><span class="sr-only">搜索文章或话题</span><input id="news-search" type="search" placeholder="搜索文章或话题" autocomplete="off" /></label></div>
     </div>
+    <div class="news-hero">
+      <div class="news-resume" id="news-resume" hidden>
+        <button class="news-resume-link" id="news-resume-link" type="button">
+          <span class="news-resume-label">上次阅读</span>
+          <span class="news-resume-copy"><strong id="news-resume-title"></strong><span id="news-resume-meta"></span></span>
+          <span class="news-resume-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+      <aside class="news-daily-card" aria-label="今日学习"><span class="news-daily-kicker">今日学习</span><strong id="news-daily-status">按未读优先开始</strong><span id="news-daily-detail">选择一篇文章开始阅读</span></aside>
+    </div>
     <p class="news-intro" id="news-intro">按未读优先显示，选择一篇文章开始阅读。</p>
     <div class="news-filters" role="group" aria-label="新闻筛选">
       <button type="button" class="news-filter is-active" data-filter-status="all" aria-pressed="true">全部</button>
@@ -16,13 +26,6 @@ const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
       <button type="button" class="news-filter" data-filter-status="done" aria-pressed="false">已完成</button>
       <label class="news-select-label"><span class="sr-only">来源</span><select id="news-source-filter"><option value="">全部来源</option></select></label>
       <label class="news-select-label"><span class="sr-only">难度</span><select id="news-difficulty-filter"><option value="">全部难度</option><option value="CET6">六级</option><option value="NEEP">考研</option><option value="advanced">进阶</option></select></label>
-    </div>
-    <div class="news-resume" id="news-resume" hidden>
-      <button class="news-resume-link" id="news-resume-link" type="button">
-        <span class="news-resume-label">上次阅读</span>
-        <span class="news-resume-copy"><strong id="news-resume-title"></strong><span id="news-resume-meta"></span></span>
-        <span class="news-resume-arrow" aria-hidden="true">→</span>
-      </button>
     </div>
     <p id="news-status" role="status" class="sr-only"></p>
     <div id="news-list" aria-busy="true"><div class="paper-skeleton" aria-hidden="true"><span></span><span></span><span></span></div></div>
@@ -35,6 +38,7 @@ const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
     <div class="reader-panel">
       <header class="reader-heading">
         <p class="news-meta" id="news-meta"></p><h1 id="news-title" lang="en" tabindex="-1"></h1><p class="news-topic" id="news-topic"></p>
+        <div class="news-reader-actions" role="group" aria-label="阅读操作"><button type="button" class="button button-primary" id="news-start-reading">开始精读</button><button type="button" class="button button-outline" id="news-normal-reading">普通阅读</button><button type="button" class="button button-outline" id="news-favorite">收藏</button></div>
         <p class="news-analysis-status" id="news-analysis-status" role="status" aria-live="polite"></p>
         <details class="news-info" id="news-info"><summary>文章信息</summary><div class="news-attribution" id="news-attribution"></div></details>
       </header>
