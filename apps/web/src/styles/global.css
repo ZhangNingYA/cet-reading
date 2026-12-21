@@ -215,3 +215,25 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* News catalogue hierarchy and compact first viewport. */
+.news-page .library-section { max-width: 1120px; padding-top: 18px; }
+.news-page .library-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); align-items: center; gap: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.news-resume { display: flex; justify-content: flex-end; margin: 14px 0 20px; }
+.news-resume-link { width: min(100%, 620px); padding: 9px 12px; border-radius: 8px; }
+.news-day { gap: 12px; }
+.news-card { min-height: 168px; padding: 16px; border-radius: 10px; box-shadow: 0 5px 18px rgb(32 42 39 / .04); }
+.news-card-status { margin-left: auto; color: var(--muted); font-size: 11px; }
+.news-card-title { margin-top: 12px; font-size: 1.16rem; line-height: 1.42; -webkit-line-clamp: 3; }
+.news-card-meta { margin-top: auto; padding-top: 12px; }
+.news-batch-note { min-height: 0; margin: 2px 2px 0; padding: 8px 0; color: var(--muted); border: 0; background: transparent; }
+@media (max-width: 700px) {
+  .news-page .library-section { padding-top: 14px; }
+  .news-page .library-heading { grid-template-columns: minmax(0, 1fr) minmax(150px, 48%); gap: 12px; padding-bottom: 14px; }
+  .news-resume { margin-block: 10px 16px; }
+  .news-card { min-height: 160px; }
+}
+
+/* Keep administration visibly separate from the study navigation. */
+.site-nav .site-nav-admin { margin-left: 10px; padding: 6px 10px; color: var(--accent-deep); border: 1px solid var(--panel-line, var(--line)); border-radius: 6px; font-size: 12px; opacity: 1; }
+.site-nav .site-nav-admin:hover, .site-nav .site-nav-admin[aria-current='page'] { color: var(--accent-deep); background: var(--accent-pale); }

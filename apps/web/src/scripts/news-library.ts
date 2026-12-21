@@ -33,6 +33,12 @@ function progressText(value: Progress, empty = '') {
   const percentage=((cached/total)*100).toFixed(1);
   return `精读缓存 ${cached}/${total}（${percentage}%）${states.length?` · ${states.join(' · ')}`:''}`;
 }
+function readingStatus(value: Progress, completed: boolean) {
+  if (completed) return '已完成';
+  const total=Number(value.analysis_total??0); const cached=Number(value.analysis_cached??0);
+  if (cached > 0 && total > cached) return '进行中';
+  return '未开始';
+}
 function progressDate(value: string|number|undefined) {
   if (!value) return '';
   const parsed = new Date(value);
@@ -97,12 +103,12 @@ function render() {
       indicator.setAttribute('aria-label', read ? '已读完' : '未读完');
       indicator.title = read ? '已读完' : '未读完';
       indicator.classList.toggle('is-read', read);
-      topline.append(indicator,element('span','news-card-kind',article.selection_kind==='hot'?'热点':'阅读'),element('span',`news-card-study news-card-study-${article.study_profile}`,studyFit(article.study_profile)),element('span','news-card-arrow','↗'));
+      topline.append(indicator,element('span','news-card-kind',article.selection_kind==='hot'?'热点':'阅读'),element('span','news-card-status',readingStatus(article,read)),element('span','news-card-arrow','↗'));
       const title=element('h3','news-card-title',article.title); title.lang='en';
-      const topic=element('p','news-card-topic',article.news_label);
-      const meta=element('p','news-card-meta',`${article.source_name} · ${difficulty(article.difficulty)} · ${article.word_count.toLocaleString()} 词`);
+      title.title=article.title;
+      const meta=element('p','news-card-meta',`${article.source_name} · ${difficulty(article.difficulty)} · ${article.word_count.toLocaleString()} 词 · ${studyFit(article.study_profile)}`);
       const progress=progressText(article);
-      link.append(topline,title,topic,meta);
+      link.append(topline,title,meta);
       if(progress) link.append(element('p','news-card-progress',progress));
       link.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();void openArticle(article.id,true);}); body.append(link);
       }

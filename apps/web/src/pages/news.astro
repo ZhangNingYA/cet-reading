@@ -2,10 +2,10 @@
 import Layout from '../layouts/Layout.astro';
 const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
 ---
-<Layout title="News · CET Reading">
+<Layout title="每日新闻 · CET Reading" bodyClass="news-page">
   <section class="library-section container news-library" id="news-library" data-api-base={apiBase} aria-labelledby="library-title">
     <div class="library-heading">
-      <div class="section-heading"><div class="library-title-line"><h1 id="library-title">News</h1><span class="paper-count" id="news-count"></span></div></div>
+      <div class="section-heading"><div class="library-title-line"><h1 id="library-title">每日新闻</h1><span class="paper-count" id="news-count"></span></div></div>
       <div class="library-toolbar"><label class="paper-search"><span class="sr-only">搜索文章或话题</span><input id="news-search" type="search" placeholder="搜索文章或话题" autocomplete="off" /></label></div>
     </div>
     <div class="news-resume" id="news-resume" hidden>
@@ -22,7 +22,7 @@ const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
     <noscript><p>请启用 JavaScript，以加载文章。</p></noscript>
   </section>
   <section class="reader-section container news-reader" id="news-reader" hidden aria-labelledby="news-title">
-    <div class="reader-topline"><button type="button" class="text-link" id="news-back">← 返回 News</button></div>
+    <div class="reader-topline"><button type="button" class="text-link" id="news-back">← 返回每日新闻</button></div>
     <div class="reader-panel">
       <header class="reader-heading">
         <p class="news-meta" id="news-meta"></p><h1 id="news-title" lang="en" tabindex="-1"></h1>
