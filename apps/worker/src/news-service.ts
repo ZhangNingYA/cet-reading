@@ -98,12 +98,12 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
           ...current.selection,
           selections: current.selection.selections.map(item => ({ ...item, kind: 'curated' as const, eventAt: null, evidenceIds: [] })),
         };
-        const currentChecked = validateNewsPicks(currentSelection, current.articles, current.evidence, selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())), maximumArticleWords, slot);
+        const currentChecked = validateNewsPicks(currentSelection, current.articles, current.evidence, selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())), maximumArticleWords);
         const curatedFallback = currentSelection.selections.some(item => item.kind === 'hot') ? {
           ...currentSelection,
           selections: currentSelection.selections.map(item => ({ ...item, kind: 'curated' as const, eventAt: null, evidenceIds: [] })),
         } : currentSelection;
-        const fallbackChecked = currentChecked.chosen.length ? currentChecked : validateNewsPicks(curatedFallback, current.articles, current.evidence, selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())), maximumArticleWords, slot);
+        const fallbackChecked = currentChecked.chosen.length ? currentChecked : validateNewsPicks(curatedFallback, current.articles, current.evidence, selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())), maximumArticleWords);
         result = current;
         selection = fallbackChecked.chosen.length ? curatedFallback : currentSelection;
         checked = fallbackChecked;
@@ -127,11 +127,9 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
           })[0];
         if (fallback) {
           const studyFit: NewsSelection['selections'][number]['studyFit'] = fallback.wordCount > NEWS_LONG_ARTICLE_WORDS ? 'guided' : 'daily';
-          const slotHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', hour: '2-digit', hour12: false }).format(slot));
-          const category: NewsSelection['selections'][number]['category'] = slotHour === 6 ? 'major_hot' : slotHour === 11 ? 'ai_watch' : 'healthy_life';
           const pick: NewsSelection['selections'][number] = {
             candidateId: fallback.id,
-            category,
+            category: 'healthy_life',
             kind: 'curated' as const,
             difficulty: fallback.wordCount > 1000 ? 'NEEP' as const : 'CET6' as const,
             difficultyReason: `正文约 ${fallback.wordCount} 词，已通过来源正文核验，按篇幅和句法复杂度安排学习层级。`,
@@ -144,7 +142,7 @@ async function runBatch(slot: Date, supplement = false, selectionCutoff = slot) 
             reason: '历史挑战材料替换，正文已通过来源、授权和篇幅核验。',
           };
           const fallbackSelection: NewsSelection = { selections: [pick], shortfall: '' };
-          const fallbackChecked = validateNewsPicks(fallbackSelection, new Map([[fallback.id, fallback]]), new Map(), selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())), maximumArticleWords, slot);
+          const fallbackChecked = validateNewsPicks(fallbackSelection, new Map([[fallback.id, fallback]]), new Map(), selectionCutoff, new Set(recent.rows.map(item => item.event_key.toLowerCase().trim())), maximumArticleWords);
           if (fallbackChecked.chosen.length) {
             result = result || { selection: fallbackSelection, articles: new Map([[fallback.id, fallback]]), evidence: new Map(), audit: [] };
             selection = fallbackSelection;

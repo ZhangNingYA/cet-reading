@@ -17,7 +17,7 @@ function reportingPublisher(item: Evidence) {
   // Agency announcements and university press releases verify facts, but are not independent reporting.
   return !/(?:^|\.)(?:gov|edu)(?:\.[a-z]{2})?$|\.ac\.[a-z]{2}$/.test(host) && !['eurekalert.org','www.eurekalert.org'].includes(host);
 }
-export function validateNewsPicks(selection: NewsSelection, articles: Map<string, Article>, evidence: Map<string, Evidence>, cutoff: Date, recentEvents: Set<string>, maximumArticleWords = NEWS_MAX_ARTICLE_WORDS, scheduledAt = cutoff) {
+export function validateNewsPicks(selection: NewsSelection, articles: Map<string, Article>, evidence: Map<string, Evidence>, cutoff: Date, recentEvents: Set<string>, maximumArticleWords = NEWS_MAX_ARTICLE_WORDS) {
   const chosen: { article: Article; pick: NewsSelection['selections'][number]; evidence: Evidence[] }[] = [];
   const rejected: string[] = []; const used = new Set<string>(); const hashes = new Set<string>(); const events = new Set(recentEvents);
   for (const pick of selection.selections) {
@@ -26,9 +26,6 @@ export function validateNewsPicks(selection: NewsSelection, articles: Map<string
     if (!article) { fail('AI 未读取或未能核验完整正文'); continue; }
     if (article.wordCount < NEWS_MIN_ARTICLE_WORDS || article.wordCount > NEWS_MAX_ARTICLE_WORDS) { fail('文章必须为 450–1200 词'); continue; }
     if (article.wordCount > maximumArticleWords) { fail(`文章超过 ${maximumArticleWords} 词上限`); continue; }
-    const shanghaiHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', hour: '2-digit', hour12: false }).format(scheduledAt));
-    const expectedCategory = shanghaiHour === 6 ? 'major_hot' : shanghaiHour === 11 ? 'ai_watch' : shanghaiHour === 15 ? 'healthy_life' : null;
-    if (expectedCategory && pick.category !== expectedCategory) { fail(`当前时段必须选择 ${expectedCategory}`); continue; }
     if (used.has(article.url) || hashes.has(article.contentHash) || events.has(pick.eventKey.toLowerCase().trim())) { fail('重复正文或事件'); continue; }
     const proofs = [...new Set(pick.evidenceIds)].map(id => evidence.get(id)).filter((item): item is Evidence => Boolean(item));
     if (pick.category === 'major_hot') {

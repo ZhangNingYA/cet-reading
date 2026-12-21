@@ -12,7 +12,7 @@ News 使用独立文章表和独立采集进程。试卷、做题记录及已有
 
 前端按采集日期归档（例如 `26/10/9`），日期下面显示每天 06:00、11:00、15:00 三组，每组目标一篇；尚未到点显示「待更新」。文章的真实发布日期单独保留。
 
-北京时间（Asia/Shanghai）每日 06:00、11:00、15:00 各抓取一篇。06:00 固定选择主流媒体同时报道的热门大新闻，11:00 固定选择至少两家独立媒体同期报道的 AI 观察，15:00 固定选择健康、生活习惯、心理、教育或生活方式建议。正文目标为 450–1200 词，超过 1200 词时从原文截取约 1200 词的连续核心内容。TIME、BBC、The Guardian、Newsweek、The Conversation 等来源按批次轮换，避免连续使用单一来源。AI 通过服务器提供的 `read_article` 和 `search_news` 工具读取真实正文、搜索 Google News RSS 的媒体报道，再按难度和事件证据选取。没有合格来源时保留审计原因，不用旧闻或模型创作凑数；列表不向读者展示内部缺额提示。
+北京时间（Asia/Shanghai）每日 06:00、11:00、15:00 各抓取一篇。三个时段都从热门大新闻、AI 观察、健康生活三类策略中按候选质量选择，不固定时段类别，也不要求三类依次出现。正文目标为 450–1200 词，超过 1200 词时从原文截取约 1200 词的连续核心内容。TIME、BBC、The Guardian、Newsweek、The Conversation 等来源按批次轮换，避免连续使用单一来源。AI 通过服务器提供的 `read_article` 和 `search_news` 工具读取真实正文、搜索 Google News RSS 的媒体报道，再按难度和事件证据选取。没有合格来源时保留审计原因，不用旧闻或模型创作凑数；列表不向读者展示内部缺额提示。
 
 每次读取来源政策并核验原站正文，跳过特殊限制及授权不明的转载稿。TIME、BBC、The Guardian、Newsweek 和 The Conversation 均保存原站正文全文，并保留原文链接、署名和日期。The Conversation 的转载规则见 [Republishing guidelines](https://theconversation.com/global/republishing-guidelines)。
 
