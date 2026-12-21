@@ -58,6 +58,7 @@ function changed() {
       JSON.stringify({ showSummary, fontPref, bgPref }),
     );
   } catch {}
+  document.body.classList.toggle('theme-paper', bgPref === 'paper');
   document.body.dataset.size = fontPref;
   document.body.classList.toggle('hide-summary', !showSummary);
   document.dispatchEvent(new Event('preferences'));

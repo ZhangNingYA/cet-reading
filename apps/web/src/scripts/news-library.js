@@ -618,7 +618,7 @@ async function openReader(id, push = false) {
       );
     const sentences = raw.sentences.filter((s) => s.id !== id + '-title');
     sentences.forEach((s, i) => (s.number = i + 1));
-    const saved = positions.get(id);
+    const saved = done.has(id) ? null : positions.get(id);
     current = articles.find((a) => a.id === id) || adapt(raw);
     current.totalSentences = sentences.length;
     const art = current;
@@ -646,6 +646,7 @@ async function openReader(id, push = false) {
       if (!blocks.has(key)) {
         const block = document.createElement('div');
         block.className = 'space-y-2';
+        block.dataset.first = String(sentence.number);
         block.innerHTML =
           '<p class="leading-[1.85]"></p><p data-translation class="font-sans text-[13px] text-gray-500 leading-relaxed pl-3 border-l-2 border-sage-border empty:hidden"></p>';
         block.lastChild.hidden = !state.bilingual;
@@ -671,11 +672,9 @@ async function openReader(id, push = false) {
           button.textContent = token.text;
           button.dataset.token = token.index;
           button.className = 'hover:text-forest';
-          if (
-            result?.vocabulary?.some((v) =>
-              v.ranges.some((r) => r.tokenStart === token.index),
-            )
-          )
+          // Keep the paper quiet. All words remain clickable.
+          if (sentence.number === Number(block.dataset.first) &&
+              result?.vocabulary?.[0]?.ranges?.[0]?.tokenStart === token.index)
             button.classList.add('vocab-word');
           span.append(button);
         } else span.append(token.text);
