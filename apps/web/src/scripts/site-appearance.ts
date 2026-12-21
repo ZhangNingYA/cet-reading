@@ -35,3 +35,28 @@ window.addEventListener('storage', event => {
 if (mobileNav && currentNavLink && window.matchMedia('(max-width: 800px)').matches) {
   requestAnimationFrame(() => currentNavLink.scrollIntoView({ block: 'nearest', inline: 'center' }));
 }
+
+const readerFontButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-reader-font]')];
+const summaryToggle = document.querySelector<HTMLButtonElement>('[data-reader-summary]');
+const readerFontKey = 'cet-reading:reader-font:v1';
+const summaryKey = 'cet-reading:reader-summary:v1';
+function applyReaderPrefs() {
+  const font = localStorage.getItem(readerFontKey) || 'M';
+  document.documentElement.dataset.readerFont = font;
+  readerFontButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.readerFont === font)));
+  const showSummary = localStorage.getItem(summaryKey) !== '0';
+  document.documentElement.classList.toggle('reader-hide-summary', !showSummary);
+  summaryToggle?.setAttribute('aria-pressed', String(showSummary));
+  if (summaryToggle) summaryToggle.textContent = showSummary ? '显示中文主题' : '隐藏中文主题';
+}
+readerFontButtons.forEach(button => button.addEventListener('click', () => {
+  const value = button.dataset.readerFont || 'M';
+  localStorage.setItem(readerFontKey, value);
+  applyReaderPrefs();
+}));
+summaryToggle?.addEventListener('click', () => {
+  const hide = !document.documentElement.classList.contains('reader-hide-summary');
+  localStorage.setItem(summaryKey, hide ? '0' : '1');
+  applyReaderPrefs();
+});
+applyReaderPrefs();

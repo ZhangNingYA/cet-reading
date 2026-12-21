@@ -91,3 +91,16 @@ body { color: var(--ink); }
 html.in-miniprogram .site-header { display: block; min-height: 54px; height: auto; border: 0; }
 html.in-miniprogram .site-header .brand, html.in-miniprogram .site-nav { display: none; }
 html.in-miniprogram .header-inner { padding-block: 8px; }
+
+.reader-setting-block { margin: 0 0 14px; }
+.reader-setting-block:last-child { margin-bottom: 0; }
+.reader-setting-label { display: block; margin-bottom: 7px; color: var(--muted); font-size: 11px; }
+.reader-setting-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper-warm); }
+.reader-setting-buttons button, .reader-setting-toggle { min-height: 32px; padding: 5px 8px; border: 0; border-radius: 5px; color: var(--muted); background: transparent; font-size: 12px; }
+.reader-setting-buttons button[aria-pressed='true'], .reader-setting-toggle[aria-pressed='true'] { color: var(--accent-deep); background: var(--paper); box-shadow: 0 1px 3px rgb(0 0 0 / .08); font-weight: 600; }
+.reader-setting-toggle { width: 100%; border: 1px solid var(--line); text-align: left; }
+:root[data-reader-font='S'] .news-card-title { font-size: 1.08rem; }
+:root[data-reader-font='L'] .news-card-title { font-size: 1.4rem; }
+:root[data-reader-font='S'] .news-card-topic, :root[data-reader-font='S'] .news-card-meta { font-size: 11px; }
+:root[data-reader-font='L'] .news-card-topic, :root[data-reader-font='L'] .news-card-meta { font-size: 15px; }
+:root.reader-hide-summary .news-card-topic, :root.reader-hide-summary .news-topic { display: none; }

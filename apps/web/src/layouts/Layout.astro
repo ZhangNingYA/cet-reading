@@ -63,14 +63,15 @@ const isHome = Astro.url.pathname === '/';
         </nav>
         <details class="site-appearance" data-site-appearance>
           <summary aria-label="阅读设置"><span class="appearance-dot" aria-hidden="true"></span>阅读设置<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></summary>
-          <div class="appearance-panel" role="group" aria-label="全站配色">
-            <p>全站配色</p>
+          <div class="appearance-panel" role="group" aria-label="阅读设置">
+            <p>阅读设置</p><div class="reader-setting-block"><span class="reader-setting-label">列表字号</span><div class="reader-setting-buttons" role="group" aria-label="列表字号"><button type="button" data-reader-font="S" aria-pressed="false">小</button><button type="button" data-reader-font="M" aria-pressed="true">中</button><button type="button" data-reader-font="L" aria-pressed="false">大</button></div></div><div class="reader-setting-block"><span class="reader-setting-label">文章摘要</span><button type="button" class="reader-setting-toggle" data-reader-summary="true" aria-pressed="true">显示中文主题</button></div><div class="reader-setting-block"><span class="reader-setting-label">阅读背景</span>
             <div class="appearance-options">
               {[{id:'paper',name:'暖杏',note:'温暖耐读'}, {id:'light',name:'云雾',note:'舒适安静'}, {id:'sage',name:'黛紫',note:'高级潮流'}, {id:'classic',name:'标准',note:'清爽白底'}, {id:'night',name:'夜墨',note:'低亮深色'}].map(theme => (
                 <button type="button" data-site-theme={theme.id} aria-pressed={theme.id === 'paper'}><span class="appearance-preview" aria-hidden="true">Aa</span><span><strong>{theme.name}</strong><small>{theme.note}</small></span></button>
               ))}
             </div>
           </div>
+            </div>
         </details>
       </div>
     </header>
