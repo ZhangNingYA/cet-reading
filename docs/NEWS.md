@@ -14,9 +14,9 @@ News 使用独立文章表和独立采集进程。试卷、做题记录及已有
 
 北京时间（Asia/Shanghai）每日 06:00、11:00、15:00 各抓取一篇。三篇尽量分别覆盖科普或社会、文化或历史、科技或公共议题。文化或人物文章必须解释一个更普遍的社会现象，人物故事只能作为少量案例。800 词以内的文章标为日常精读，800–1200 词的文章只有在结构质量更高时才标为辅助阅读。辅助阅读描述篇幅，不承担放宽条件的作用。热点、AI、重大科技进展、国际重大事件、公共健康、气候灾害和高影响力政策报道仍可选，但必须服从学习可读性和主题组合。TIME、BBC、The Guardian、Newsweek、The Conversation 等来源按批次轮换，避免连续使用单一来源。AI 通过服务器提供的 `read_article` 和 `search_news` 工具读取真实正文、搜索 Google News RSS 的媒体报道，再按难度和事件证据选取。没有合格来源时保留审计原因，不用旧闻或模型创作凑数；列表不向读者展示内部缺额提示。
 
-每次读取来源政策并核验原站正文，跳过特殊限制及授权不明的转载稿。TIME 按单用户学习用途保存全文，许可入口为 [PARS International](https://www.parsintl.com/publications/time/)。BBC、The Guardian、Newsweek 和 The Conversation 使用摘录模式，只保存原文连续重点段落并保留原文链接、署名和日期。The Conversation 的转载规则见 [Republishing guidelines](https://theconversation.com/global/republishing-guidelines)。
+每次读取来源政策并核验原站正文，跳过特殊限制及授权不明的转载稿。TIME、BBC、The Guardian、Newsweek 和 The Conversation 均保存原站正文全文，并保留原文链接、署名和日期。The Conversation 的转载规则见 [Republishing guidelines](https://theconversation.com/global/republishing-guidelines)。
 
-保留标题、署名、来源、原文与许可链接。正文保留文字（普通链接转为文字），不引入图片和视频。精读是用户点击后的独立 AI 辅助说明，并非来源提供的译文。摘录文章保留连续原文段落，不拼接句子。
+保留标题、署名、来源、原文与许可链接。正文保留文字（普通链接转为文字），不引入图片和视频。精读是用户点击后的独立 AI 辅助说明，并非来源提供的译文。
 
 热点优先 24 小时，最大 48 小时，实际事件/新进展也必须在前 48 小时，热度依据至少两家不同媒体的同事件报道，证据真实 ID/URL/时间留档。政府机构、大学及 EurekAlert 新闻稿只作事实参考，不计入独立媒体数量；同一出版集团的网站合并计数。AI 判断相关性及难度，服务器验证时间、来源、完整正文读取、证据 ID、配额及重复内容；这些规则无法完全代替人工编辑，可检查批次审计。
 
