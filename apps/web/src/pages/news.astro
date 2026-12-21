@@ -11,9 +11,8 @@ const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
     <div class="news-hero">
       <div class="news-resume" id="news-resume" hidden>
         <button class="news-resume-link" id="news-resume-link" type="button">
-          <span class="news-resume-label">上次阅读</span>
-          <span class="news-resume-copy"><strong id="news-resume-title"></strong><span id="news-resume-meta"></span></span>
-          <span class="news-resume-arrow" aria-hidden="true">→</span>
+          <span class="news-resume-copy"><span class="news-resume-label">上次阅读</span><strong id="news-resume-title"></strong><span class="news-resume-progress"><span id="news-resume-progress-bar"></span></span><span id="news-resume-meta"></span></span>
+          <span class="news-resume-continue">继续精读 <span aria-hidden="true">→</span></span>
         </button>
       </div>
       <aside class="news-daily-card" aria-label="今日学习"><span class="news-daily-kicker">今日学习</span><strong id="news-daily-status">按未读优先开始</strong><span id="news-daily-detail">选择一篇文章开始阅读</span></aside>

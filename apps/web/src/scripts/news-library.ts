@@ -68,6 +68,8 @@ function renderResume() {
   const article = articles.find(item=>item.id===progress.itemId);
   node('news-resume-title').textContent=article?.title||'上一篇新闻';
   const sentenceCount=Number(article?.analysis_total??0); const sentenceNumber=Math.min(sentenceCount,Number(progress.sentenceNumber??0));
+  const progressBar=node<HTMLElement>('news-resume-progress-bar');
+  if (progressBar) progressBar.style.width = `${sentenceCount ? Math.round((sentenceNumber / sentenceCount) * 100) : 0}%`;
   node('news-resume-meta').textContent=article && sentenceCount ? `已读 ${sentenceNumber} / ${sentenceCount} 句 · 约 ${Math.max(1,Math.ceil(article.word_count/180))} 分钟` : progressDate(article?.batch_at||progress.updatedAt)||'继续阅读';
   resume.hidden=false;
 }
