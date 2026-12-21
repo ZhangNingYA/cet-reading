@@ -104,3 +104,9 @@ html.in-miniprogram .header-inner { padding-block: 8px; }
 :root[data-reader-font='S'] .news-card-topic, :root[data-reader-font='S'] .news-card-meta { font-size: 11px; }
 :root[data-reader-font='L'] .news-card-topic, :root[data-reader-font='L'] .news-card-meta { font-size: 15px; }
 :root.reader-hide-summary .news-card-topic, :root.reader-hide-summary .news-topic { display: none; }
+
+/* Keep reading settings reachable on narrow screens. */
+@media (max-width: 700px) {
+  .site-header .site-appearance { display: block; grid-column: 3; grid-row: 1; }
+  .site-header .site-appearance > summary { display: flex; }
+}
