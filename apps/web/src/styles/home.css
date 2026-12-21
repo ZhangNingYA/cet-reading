@@ -1,6 +1,6 @@
 .home-page { background: #f7f8f5; color: #18231f; }
 .home-page .site-header { background: #fff; }
-.home-dashboard { width: min(1200px, calc(100% - 80px)); padding: 42px 0 80px; }
+.home-section { width: min(1200px, calc(100% - 80px)); padding: 42px 0 80px; }
 .home-heading { margin-bottom: 28px; }
 .home-kicker, .card-kicker { margin: 0 0 8px; color: #147a63; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .home-heading h1 { margin: 0; font-size: clamp(30px, 4vw, 42px); font-weight: 600; letter-spacing: -.04em; }
@@ -35,8 +35,8 @@
 .update-row { display: flex; justify-content: space-between; gap: 18px; padding: 13px 0; border-bottom: 1px solid #d9e2dd; }
 .update-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--reading-font); }
 .update-row small { flex: 0 0 auto; color: #5f6c66; }
-@media (max-width: 800px) { .home-dashboard { width: calc(100% - 36px); padding-top: 30px; } .home-hero-grid, .home-lower-grid { grid-template-columns: 1fr; } .study-entry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 480px) { .home-dashboard { width: calc(100% - 28px); padding-bottom: 100px; } .continue-card, .daily-card { padding: 21px; } .study-entry-grid { gap: 8px; } .study-entry { min-height: 130px; padding: 14px; } .study-entry-top { font-size: 15px; } .home-heading-note { font-size: 14px; } }
+@media (max-width: 800px) { .home-section { width: calc(100% - 36px); padding-top: 30px; } .home-hero-grid, .home-lower-grid { grid-template-columns: 1fr; } .study-entry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .home-section { width: calc(100% - 28px); padding-bottom: 100px; } .continue-card, .daily-card { padding: 21px; } .study-entry-grid { gap: 8px; } .study-entry { min-height: 130px; padding: 14px; } .study-entry-top { font-size: 15px; } .home-heading-note { font-size: 14px; } }
 /* Updated reading-product visual system */
 .home-page { --canvas: #f5f7f6; --paper: #fff; --panel: #eef3f1; --line: #dce5e1; --ink: #17221f; --muted: #5b6963; --quiet: #7c8984; --accent: #167a63; --accent-deep: #0f5b4a; --accent-pale: #e5f3ee; }
 .continue-card { color: #fff; border-color: #173a32; border-radius: 16px; background: #173a32; }
