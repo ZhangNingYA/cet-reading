@@ -7,6 +7,8 @@ const library = node<HTMLElement>('news-library'); const reader = node<HTMLEleme
 const list = node<HTMLElement>('news-list'); const status = node<HTMLElement>('news-status');
 const search = node<HTMLInputElement>('news-search'); const more = node<HTMLButtonElement>('news-more'); const retry = node<HTMLButtonElement>('news-retry');
 const resume = node<HTMLElement>('news-resume'); const resumeLink = node<HTMLButtonElement>('news-resume-link');
+const filterButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-filter-status]')];
+const sourceFilter = node<HTMLSelectElement>('news-source-filter'); const difficultyFilter = node<HTMLSelectElement>('news-difficulty-filter');
 const apiBase = library.dataset.apiBase || '';
 type Progress = { analysis_total?:number; analysis_cached?:number; analysis_pending?:number; analysis_running?:number; analysis_failed?:number };
 type Editorial = { edited:boolean; note:string };
@@ -19,7 +21,7 @@ const scheduledHours = [6,11,15];
 const progressStore = createReadingProgressStore(apiBase, 'news');
 const completionStore = createReadingCompletionStore(apiBase, 'news');
 let dispose: (()=>void) | undefined; let viewRequest=0; let activeArticleId:string|null=null;
-const date = (time: string, options: Intl.DateTimeFormatOptions = {}) => new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',...options}).format(new Date(time));
+let statusFilter = 'all';
 const difficulty = (value:string) => ({ CET6:'六级',NEEP:'考研',advanced:'进阶' }[value] || value);
 const studyFit = (value:string) => ({ daily:'日常精读',guided:'辅助阅读',challenge:'进阶挑战' }[value] || '辅助阅读');
 function element<K extends keyof HTMLElementTagNameMap>(tag:K,className:string,text?:string) { const el=document.createElement(tag); el.className=className; if(text!==undefined) el.textContent=text; return el; }
@@ -39,6 +41,12 @@ function readingStatus(value: Progress, completed: boolean) {
   if (cached > 0 && total > cached) return '进行中';
   return '未开始';
 }
+function matchesStatus(value: Progress, completed: boolean) {
+  if (statusFilter === 'done') return completed;
+  if (statusFilter === 'reading') return !completed && Number(value.analysis_cached ?? 0) > 0;
+  if (statusFilter === 'unread') return !completed && Number(value.analysis_cached ?? 0) === 0;
+  return true;
+}
 function progressDate(value: string|number|undefined) {
   if (!value) return '';
   const parsed = new Date(value);
@@ -57,7 +65,8 @@ function renderResume() {
   resumeLink.disabled=false;
   const article = articles.find(item=>item.id===progress.itemId);
   node('news-resume-title').textContent=article?.title||'上一篇新闻';
-  node('news-resume-meta').textContent=progressDate(article?.batch_at||progress.updatedAt)||'继续阅读';
+  const sentenceCount=Number(article?.analysis_total??0); const sentenceNumber=Math.min(sentenceCount,Number(progress.sentenceNumber??0));
+  node('news-resume-meta').textContent=article && sentenceCount ? `已读 ${sentenceNumber} / ${sentenceCount} 句 · 约 ${Math.max(1,Math.ceil(article.word_count/180))} 分钟` : progressDate(article?.batch_at||progress.updatedAt)||'继续阅读';
   resume.hidden=false;
 }
 function savePosition(article: Article, sectionId: string, sentenceId?: string) {
@@ -76,7 +85,7 @@ async function json(path:string) {
   if(!response.ok) throw new Error('request failed'); return response.json();
 }
 function render() {
-  const query=search.value.trim().toLowerCase(); const visible=articles.filter(item=>`${item.title} ${item.topic} ${item.source_name}`.toLowerCase().includes(query));
+  const query=search.value.trim().toLowerCase(); const visible=articles.filter(item=>{const completed=completionStore.has(item.id);return matchesStatus(item,completed)&&(!sourceFilter.value||item.source_name===sourceFilter.value)&&(!difficultyFilter.value||item.difficulty===difficultyFilter.value)&&`${item.title} ${item.topic} ${item.source_name}`.toLowerCase().includes(query);});
   list.replaceChildren(); list.setAttribute('aria-busy','false'); node('news-count').textContent=visible.length?`${visible.length} 篇`:''; renderResume();
   const dayKey=(time:string)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(time));
   const days=[...new Set(batches.map(batch=>dayKey(batch.scheduled_at)))].sort().reverse();
@@ -106,9 +115,10 @@ function render() {
       topline.append(indicator,element('span','news-card-kind',article.selection_kind==='hot'?'热点':'阅读'),element('span','news-card-status',readingStatus(article,read)),element('span','news-card-arrow','↗'));
       const title=element('h3','news-card-title',article.title); title.lang='en';
       title.title=article.title;
+      const topic=element('p','news-card-topic',article.topic);
       const meta=element('p','news-card-meta',`${article.source_name} · ${difficulty(article.difficulty)} · ${article.word_count.toLocaleString()} 词 · ${studyFit(article.study_profile)}`);
       const progress=progressText(article);
-      link.append(topline,title,meta);
+      link.append(topline,title,topic,meta);
       if(progress) link.append(element('p','news-card-progress',progress));
       link.addEventListener('click',event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();void openArticle(article.id,true);}); body.append(link);
       }
@@ -125,7 +135,8 @@ async function load(older=false) {
   more.disabled=true;
   try {
     const data=await json(`/api/news${older&&cursor?`?before=${encodeURIComponent(cursor)}`:''}`);
-    articles=older?[...articles,...data.articles]:data.articles; batches=older?[...batches,...data.batches]:data.batches;cursor=data.nextCursor;render();
+    articles=older?[...articles,...data.articles]:data.articles; batches=older?[...batches,...data.batches]:data.batches;cursor=data.nextCursor;
+    const current=sourceFilter.value; sourceFilter.replaceChildren(element('option','', '全部来源')); sourceFilter.firstElementChild!.setAttribute('value',''); [...new Set(articles.map(article=>article.source_name))].sort().forEach(source=>{const option=element('option','',source);option.value=source;sourceFilter.append(option);}); sourceFilter.value=current; render();
   } catch { status.textContent='文章加载失败，请重试。';status.classList.remove('sr-only');retry.hidden=false;list.setAttribute('aria-busy','false'); }
   finally { more.disabled=false; }
 }
@@ -139,7 +150,8 @@ async function openArticle(id:string,writeHistory=false,resumePosition=false) {
     const saved = resumePosition && progressStore.read()?.itemId===id ? progressStore.read() : null;
     library.hidden=true;reader.hidden=false;document.body.classList.add('reader-page');
     node('news-title').textContent=article.title;
-    node('news-meta').textContent=`${article.selection_kind==='hot'?'热点':'阅读'} · ${studyFit(article.study_profile)} · ${article.topic} · ${difficulty(article.difficulty)} · ${article.word_count.toLocaleString()} 词 · ${date(article.published_at)}`;
+    node('news-meta').textContent=`${article.selection_kind==='hot'?'热点':'阅读'} · ${difficulty(article.difficulty)} · ${article.source_name} · ${article.word_count.toLocaleString()} 词 · 约 ${Math.max(1,Math.ceil(article.word_count/180))} 分钟`;
+    node('news-topic').textContent=article.topic;
     node<HTMLElement>('news-analysis-status').textContent=progressText(article,'精读缓存暂未开始');
     const attribution=node('news-attribution'); attribution.replaceChildren();
     const sourceLine=element('p','news-editorial-line');
@@ -149,7 +161,8 @@ async function openArticle(id:string,writeHistory=false,resumePosition=false) {
     sourceLine.append(source,document.createTextNode(' · 授权：'),license);
     attribution.append(sourceLine,element('p','news-editorial-line',article.news_label),element('p','news-editorial-line',`学习定位：${studyFit(article.study_profile)} · ${article.study_reason}`),element('p','news-editorial-line',`选用原因：${article.selection_reason}`),element('p','news-editorial-line',`编辑处理：${article.editorial.note}`));
     const content=node('news-content');content.replaceChildren();
-    dispose=mountIntensive(article,apiBase,content,{analysisPath:`/api/news/${encodeURIComponent(id)}/analyses`,hideNavigation:true,initialSectionId:saved?.sectionId,initialSentenceId:saved?.sentenceId,onPositionChange:(sectionId,sentenceId)=>savePosition(article,sectionId,sentenceId),onComplete:()=>{void completionStore.mark(article.id).then(()=>render()).catch(()=>render());}});
+    const readingArticle={...article,sections:article.sections.map(section=>({...section,paragraphs:section.paragraphs.slice(1)})),sentences:article.sentences.filter(sentence=>sentence.id!==`${article.id}-title`)};
+    dispose=mountIntensive(readingArticle,apiBase,content,{analysisPath:`/api/news/${encodeURIComponent(id)}/analyses`,hideNavigation:true,initialSectionId:saved?.sectionId,initialSentenceId:saved?.sentenceId,onPositionChange:(sectionId,sentenceId)=>savePosition(article,sectionId,sentenceId),onComplete:()=>{void completionStore.mark(article.id).then(()=>render()).catch(()=>render());}});
     node('news-title').focus({preventScroll:true});if(!saved)window.scrollTo({top:0,behavior:'instant'});
   } catch { if(request!==viewRequest)return;showList(false);status.textContent='文章暂时无法加载，请返回列表重试。';status.classList.remove('sr-only'); }
 }
@@ -184,4 +197,6 @@ function restore() {const id=new URL(location.href).searchParams.get('article');
 resumeLink.addEventListener('click',()=>{const progress=progressStore.read();if(progress?.itemId)void openArticle(progress.itemId,true,true);});
 node('news-back').addEventListener('click',()=>showList());search.addEventListener('input',render);more.addEventListener('click',()=>void load(true));retry.addEventListener('click',()=>void load());
 window.addEventListener('popstate',restore);void load();restore();setInterval(()=>{void refreshProgress();},10_000);
+filterButtons.forEach(button=>button.addEventListener('click',()=>{statusFilter=button.dataset.filterStatus||'all';filterButtons.forEach(item=>{const active=item===button;item.classList.toggle('is-active',active);item.setAttribute('aria-pressed',String(active));});render();}));
+sourceFilter.addEventListener('change',render); difficultyFilter.addEventListener('change',render);
 void Promise.all([progressStore.load(), completionStore.load()]).then(()=>{renderResume();render();});

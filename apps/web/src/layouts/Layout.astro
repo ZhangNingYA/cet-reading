@@ -60,11 +60,12 @@ const isHome = Astro.url.pathname === '/';
             {homeSections.map((section) => (
               <a href={`/${section.slug}/`} aria-current={Astro.url.pathname === `/${section.slug}/` ? 'page' : undefined}>{section.label}</a>
             ))}
+            <a class="site-nav-search" href="/news/#news-search">搜索</a>
             <a class="site-nav-admin" href="/admin/analysis/" aria-current={Astro.url.pathname.startsWith('/admin/') ? 'page' : undefined} title="打开精读管理">管理</a>
           </nav>
         )}
         <details class="site-appearance" data-site-appearance>
-          <summary aria-label="显示设置"><span class="appearance-dot" aria-hidden="true"></span>显示<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></summary>
+          <summary aria-label="阅读设置"><span class="appearance-dot" aria-hidden="true"></span>阅读设置<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></summary>
           <div class="appearance-panel" role="group" aria-label="全站配色">
             <p>全站配色</p>
             <div class="appearance-options">
