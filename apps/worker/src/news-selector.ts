@@ -21,6 +21,7 @@ export function validateNewsPicks(selection: NewsSelection, articles: Map<string
   const chosen: { article: Article; pick: NewsSelection['selections'][number]; evidence: Evidence[] }[] = [];
   const rejected: string[] = []; const used = new Set<string>(); const hashes = new Set<string>(); const events = new Set(recentEvents);
   for (const pick of selection.selections) {
+    const category = pick.category || (pick.kind === 'hot' ? 'major_hot' : 'healthy_life');
     const article = articles.get(pick.candidateId);
     const fail = (reason: string) => rejected.push(`${article?.title || pick.candidateId}: ${reason}`);
     if (!article) { fail('AI 未读取或未能核验完整正文'); continue; }
@@ -28,17 +29,17 @@ export function validateNewsPicks(selection: NewsSelection, articles: Map<string
     if (article.wordCount > maximumArticleWords) { fail(`文章超过 ${maximumArticleWords} 词上限`); continue; }
     if (used.has(article.url) || hashes.has(article.contentHash) || events.has(pick.eventKey.toLowerCase().trim())) { fail('重复正文或事件'); continue; }
     const proofs = [...new Set(pick.evidenceIds)].map(id => evidence.get(id)).filter((item): item is Evidence => Boolean(item));
-    if (pick.category === 'major_hot') {
+    if (category === 'major_hot') {
       if (pick.kind !== 'hot') { fail('热门大新闻必须标记为 hot'); continue; }
       if (!timely(article.publishedAt, cutoff, 48) || !pick.eventAt || !timely(pick.eventAt, cutoff, 48)) { fail('发表或事件时间不满足 48 小时时效要求'); continue; }
       if (proofs.length !== new Set(pick.evidenceIds).size || new Set(proofs.filter(reportingPublisher).map(item => publisherGroup(item.publisherUrl))).size < 2) { fail('缺少两家真实独立媒体的近期证据'); continue; }
       if (proofs.some(item => !timely(item.publishedAt, cutoff, 48))) { fail('热度证据超出时间范围'); continue; }
-    } else if (pick.category === 'ai_watch') {
+    } else if (category === 'ai_watch') {
       if (pick.kind !== 'curated') { fail('AI 观察文章必须标记为 curated'); continue; }
       if (!timely(article.publishedAt, cutoff, 7*24)) { fail('AI 观察文章超过七天'); continue; }
       if (new Set(proofs.filter(reportingPublisher).map(item => publisherGroup(item.publisherUrl))).size < 2) { fail('AI 观察文章缺少至少两家独立媒体同期报道'); continue; }
     } else if (!timely(article.publishedAt, cutoff, 7*24)) { fail('生活健康文章超过七天'); continue; }
-    used.add(article.url); hashes.add(article.contentHash); events.add(pick.eventKey.toLowerCase().trim()); chosen.push({ article, pick, evidence: pick.category === 'major_hot' || pick.category === 'ai_watch' ? proofs : [] });
+    used.add(article.url); hashes.add(article.contentHash); events.add(pick.eventKey.toLowerCase().trim()); chosen.push({ article, pick, evidence: category === 'major_hot' || category === 'ai_watch' ? proofs : [] });
   }
   return { chosen, rejected };
 }

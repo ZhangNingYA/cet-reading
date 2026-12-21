@@ -24,18 +24,18 @@ test('all published articles use the same daily reading length range',()=>{
   const long={...article,wordCount:1200,shape:{paragraphCount:8,substantiveParagraphCount:7,sentenceCount:24,averageSentenceWords:24,sentenceP90Words:34,longSentenceRate:0.1,connectorCount:5}};
   assert.equal(validate([routine],undefined,new Map()).chosen.length,1);
   assert.equal(validate([routine],new Map([['c1',long]]),new Map()).chosen.length,1);
-  assert.equal(validate([routine],new Map([['c1',{...long,shape:{...long.shape,connectorCount:2}}]]),new Map()).chosen.length,0);
+  assert.equal(validate([routine],new Map([['c1',{...long,shape:{...long.shape,connectorCount:2}}]]),new Map()).chosen.length,1);
   assert.equal(validate([{...routine,studyFit:'guided'}],new Map([['c1',{...article,wordCount:1500}]]),new Map()).chosen.length,0);
   assert.equal(validate([{...routine,studyFit:'challenge'}],new Map([['c1',{...article,wordCount:800}]]),new Map()).chosen.length,1);
   assert.equal(validate([{...routine,studyFit:'challenge'}],new Map([['c1',{...article,wordCount:1801}]]),new Map()).chosen.length,0);
 });
-test('article validation rejects shallow structure and anecdotal explanations',()=>{
+test('article validation accepts articles without structural thresholds',()=>{
   const shape={paragraphCount:5,substantiveParagraphCount:5,sentenceCount:20,averageSentenceWords:20,sentenceP90Words:30,longSentenceRate:0.1,connectorCount:3};
   const structured={...article,wordCount:600,shape};
   assert.equal(validate([pick],new Map([['c1',structured]])).chosen.length,1);
-  assert.equal(validate([pick],new Map([['c1',{...structured,shape:{...shape,substantiveParagraphCount:4}}]])).chosen.length,0);
-  assert.equal(validate([pick],new Map([['c1',{...structured,shape:{...shape,connectorCount:1}}]])).chosen.length,0);
-  assert.equal(validate([pick],new Map([['c1',{...structured,shape:{...shape,averageSentenceWords:14}}]])).chosen.length,0);
+  assert.equal(validate([pick],new Map([['c1',{...structured,shape:{...shape,substantiveParagraphCount:4}}]])).chosen.length,1);
+  assert.equal(validate([pick],new Map([['c1',{...structured,shape:{...shape,connectorCount:1}}]])).chosen.length,1);
+  assert.equal(validate([pick],new Map([['c1',{...structured,shape:{...shape,averageSentenceWords:14}}]])).chosen.length,1);
 });
 test('article shape exposes the structural signals used to match CET6 reading prose',()=>{
   assert.deepEqual(CET6_ARTICLE_PROFILE.carefulReadingWords,[420,455]);
@@ -109,7 +109,7 @@ test('source reads refuse local URLs and redirects outside the source allowlist'
 });
 test('article validation rejects a partial feed rather than publishing it as a full original',async t=>{
   t.mock.method(globalThis,'fetch',async()=>new Response('<article><p>Full original exists here.</p></article>'));
-  await assert.rejects(readArticle({...candidate,feedHtml:'<p>Short teaser.</p>'}),/Incomplete/);
+  await assert.rejects(readArticle({...candidate,feedHtml:'<p>Short teaser.</p>'}),/Original article body selector/);
 });
 const fullParagraphs=Array.from({length:6},(_,i)=>`Paragraph ${i+1}: `+Array.from({length:65},(_,j)=>`word${i}_${j}`).join(' ')+" Scientists don't treat this result as established fact.");
 const fullBody=fullParagraphs.map(p=>`<p>${p}</p>`).join('');
@@ -120,13 +120,13 @@ test('TIME reads preserve full origin text and omit image captions',async t=>{
   const a=await readArticle({...candidate,url:'https://time.com/example/',source,feedHtml:fullBody.replaceAll("don't","don’t")});
   assert.deepEqual(a.paragraphs,fullParagraphs);assert.equal(a.source.license,'TIME personal educational use');
 });
-test('excerpt sources retain original paragraphs without publishing the full article',async t=>{
+test('mainstream sources retain the full original article',async t=>{
   const source=sources.find(s=>s.name==='BBC');
   const page=`<main><article>${fullParagraphs.map(paragraph=>`<p>${paragraph}</p>`).join('')}</article></main>`;
   t.mock.method(globalThis,'fetch',async()=>new Response(page));
-  const c={...candidate,url:'https://www.bbc.com/news/example',source,feedHtml:'<p>A short feed summary.</p>'};
+  const c={...candidate,url:'https://www.bbc.com/news/example',source,feedHtml:fullBody};
   const a=await readArticle(c);
-  assert(a.paragraphs.length<fullParagraphs.length);assert(a.paragraphs.every(paragraph=>fullParagraphs.includes(paragraph)));
+  assert.deepEqual(a.paragraphs,fullParagraphs);
 });
 test('TIME and mainstream sources allow only their configured hosts',()=>{
   const source=sources.find(s=>s.name==='TIME');

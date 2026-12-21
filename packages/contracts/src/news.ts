@@ -58,7 +58,7 @@ export function splitNewsParagraph(paragraph: string): string[] {
 export const NewsSelectionSchema = z.object({
   selections: z.array(z.object({
     candidateId: z.string().min(1),
-    category: z.enum(NEWS_CATEGORIES),
+    category: z.enum(NEWS_CATEGORIES).default('healthy_life'),
     kind: z.enum(['curated', 'hot']),
     difficulty: z.enum(['CET6', 'NEEP', 'advanced']),
     difficultyReason: z.string().min(12).max(800),
