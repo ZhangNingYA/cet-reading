@@ -406,3 +406,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .news-page .news-card-read-indicator::before { content: '○'; color: var(--muted); font-size: 13px; }
 .news-page .news-card-read-indicator.is-read::before { content: '✓'; color: var(--accent-deep); font-weight: 700; }
 .news-page .news-card > * { position: relative; z-index: 1; }
+
+/* Gemini palette: warm paper with the preview's forest green accent. */
+.news-page {
+  --canvas: #f7f3eb;
+  --paper: #fffdf8;
+  --panel: #f1eee6;
+  --ink: #1b2924;
+  --muted: #66736c;
+  --quiet: #8d9891;
+  --line: #dfe5dc;
+  --accent: #0d6e52;
+  --accent-deep: #09523e;
+  --accent-pale: #e5f1eb;
+  background: radial-gradient(circle at 15% 0%, rgb(216 235 224 / .62), transparent 34%), radial-gradient(circle at 88% 8%, rgb(247 232 202 / .42), transparent 30%), var(--canvas);
+}
+.news-page .news-filters { background: rgb(239 244 238 / .78); }
+.news-page .news-filter.is-active { background: #dceee4; border-color: #b9d8c7; }
+.news-page .news-page .news-card-topic { color: #0d6e52; }
