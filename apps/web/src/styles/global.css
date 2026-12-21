@@ -424,3 +424,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .news-page .news-filters { background: rgb(239 244 238 / .78); }
 .news-page .news-filter.is-active { background: #dceee4; border-color: #b9d8c7; }
 .news-page .news-page .news-card-topic { color: #0d6e52; }
+/* Exact surface recipes from the exported Gemini preview. */
+.news-page .news-hero .news-resume-link {
+  background: linear-gradient(125deg, #fff 0%, #f3f9f6 48%, #e6f2ec 100%);
+  border: 1px solid rgb(13 110 82 / .18);
+  border-left: 1px solid rgb(13 110 82 / .18);
+  box-shadow: 0 14px 34px -18px rgb(13 110 82 / .18), inset 0 1px 0 rgb(255 255 255 / .9);
+}
+.news-page .news-card--not-started {
+  background: linear-gradient(135deg, #fff 0%, #fbfcfb 58%, #f2f7f4 100%) !important;
+  border-color: rgb(13 110 82 / .16);
+}
+.news-page .news-card--in-progress {
+  background: linear-gradient(135deg, #fffdf8 0%, #fbf5e8 55%, #f4ece0 100%) !important;
+  border-color: rgb(196 146 58 / .28);
+}
+.news-page .news-card--completed {
+  background: linear-gradient(135deg, #f4faf7 0%, #ebf5f0 55%, #f6f4ec 100%) !important;
+  border-color: rgb(13 110 82 / .28);
+}
