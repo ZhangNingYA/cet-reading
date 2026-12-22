@@ -1,22 +1,27 @@
 ---
 import '../styles/editorial.css';
+import { homeSections } from '../data/sections';
+const links = [{ slug: '', label: '首页' }, ...homeSections, { slug: 'admin/analysis', label: '管理' }];
+const path = Astro.url.pathname.replace(/\/$/, '');
+const { bodyClass, description, title } = Astro.props;
 ---
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+  <meta name="description" content={description} />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>{Astro.props.title}</title>
+<title>{title}</title>
 <link rel="icon" href="/favicon.svg"/>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
 </head>
-<body class="antialiased min-h-screen flex flex-col">
+<body id="top" class:list={["antialiased min-h-screen flex flex-col", bodyClass]}>
 
   <!-- Top Navigation Bar (Sticky, Frosted Glass) -->
-  <header class="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-hairline/80">
+  <header class="editorial-header sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-hairline/80">
     <div class="max-w-[940px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
       <!-- Brand Logo -->
       <a href="/" class="flex items-baseline gap-1.5 shrink-0 group">
@@ -26,18 +31,17 @@ import '../styles/editorial.css';
       </a>
 
       <!-- Center Navigation -->
-      <nav class="hidden md:flex items-center gap-1 text-sm font-medium text-gray-600">
-        <a href="/" aria-current={Astro.url.pathname==='/'?'page':undefined} class={Astro.url.pathname==='/'?'px-3.5 py-1.5 rounded-full bg-sage-tint text-forest font-semibold transition-colors':'px-3 py-1.5 rounded-full hover:bg-gray-100 hover:text-gray-900 transition-colors'}>首页</a>
-        <a href="/cet4/" aria-current={Astro.url.pathname==='/cet4/'?'page':undefined} class={Astro.url.pathname==='/cet4/'?'px-3.5 py-1.5 rounded-full bg-sage-tint text-forest font-semibold transition-colors':'px-3 py-1.5 rounded-full hover:bg-gray-100 hover:text-gray-900 transition-colors'}>四级</a>
-        <a href="/cet6/" aria-current={Astro.url.pathname==='/cet6/'?'page':undefined} class={Astro.url.pathname==='/cet6/'?'px-3.5 py-1.5 rounded-full bg-sage-tint text-forest font-semibold transition-colors':'px-3 py-1.5 rounded-full hover:bg-gray-100 hover:text-gray-900 transition-colors'}>六级</a>
-        <a href="/postgraduate/" aria-current={Astro.url.pathname==='/postgraduate/'?'page':undefined} class={Astro.url.pathname==='/postgraduate/'?'px-3.5 py-1.5 rounded-full bg-sage-tint text-forest font-semibold transition-colors':'px-3 py-1.5 rounded-full hover:bg-gray-100 hover:text-gray-900 transition-colors'}>考研</a>
-        <a href="/news/" aria-current={Astro.url.pathname==='/news/'?'page':undefined} class={Astro.url.pathname==='/news/'?'px-3.5 py-1.5 rounded-full bg-sage-tint text-forest font-semibold transition-colors':'px-3 py-1.5 rounded-full hover:bg-gray-100 hover:text-gray-900 transition-colors'}>每日新闻</a>
-        <a href="/admin/analysis/" aria-current={Astro.url.pathname==='/admin/analysis/'?'page':undefined} class={Astro.url.pathname==='/admin/analysis/'?'px-3.5 py-1.5 rounded-full bg-sage-tint text-forest font-semibold transition-colors':'px-3 py-1.5 rounded-full hover:bg-gray-100 hover:text-gray-900 transition-colors'}>管理</a>
+      <nav class="editorial-nav" id="main-nav" aria-label="网站导航">
+        {links.map(({slug, label}) => (
+          <a href={slug ? '/'+slug+'/' : '/'} aria-current={path === '/'+slug ? 'page' : undefined}>{label}</a>
+        ))}
       </nav>
 
       <!-- Right Controls: Settings Dropdown -->
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-        <!-- Reading Settings Dropdown -->
+        <button id="nav-toggle" type="button" aria-label="网站导航" aria-controls="main-nav" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
         <div class="relative">
           <button id="settingsBtn" aria-label="阅读设置" aria-expanded="false" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-hairline bg-white hover:bg-gray-50 text-xs sm:text-sm font-medium text-gray-700 transition-colors">
             <i data-lucide="sliders-horizontal" class="w-4 h-4 text-gray-500"></i>
@@ -49,7 +53,7 @@ import '../styles/editorial.css';
             <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">显示与阅读偏好</div>
 
             <!-- Toggle Chinese Summary -->
-            <div class="flex items-center justify-between py-2 border-b border-gray-100">
+            <div hidden={!!bodyClass && bodyClass !== 'news-page'} class="flex items-center justify-between py-2 border-b border-gray-100">
               <span class="text-sm text-gray-700">显示中文摘要</span>
               <button id="toggleSummaryBtn" role="switch" aria-label="显示中文摘要" aria-checked="true" class="relative inline-flex h-5 w-9 items-center rounded-full bg-forest transition-colors">
                 <span id="toggleSummaryThumb" class="inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform translate-x-4.5" style="transform: translateX(18px);"></span>

@@ -5,7 +5,7 @@ import { appendMaterialText, appendSectionImages } from './section-material';
 import { createReadingProgressStore } from './reading-progress';
 import { createReaderToolbar } from './reader-toolbar';
 import { createArticleChat } from './article-chat';
-import { paperProgressEntries } from './analysis-progress';
+
 
 const library = document.querySelector('#library');
 const apiBase = library.dataset.apiBase;
@@ -13,6 +13,12 @@ const examLevels = JSON.parse(library.dataset.examLevels);
 const sectionSlug = library.dataset.sectionSlug;
 const status = document.querySelector('#status');
 const papers = document.querySelector('#papers');
+const bilingual = document.querySelector('#paper-bilingual');
+document.body.classList.add('english-only');
+bilingual.addEventListener('click', () => {
+  const englishOnly = document.body.classList.toggle('english-only');
+  bilingual.setAttribute('aria-pressed', String(!englishOnly));
+});
 const reader = document.querySelector('#reader');
 const readerTitle = document.querySelector('#reader-title');
 const readerStatus = document.querySelector('#reader-status');
@@ -55,7 +61,7 @@ function savePosition(paper, mode, sectionId, sentenceId) {
   });
 }
 function paperEdition(paper) { return (paper.variant || `第 ${paper.set_no} 套`).replace(/^第\s*(\d+)\s*套$/, '第 $1 套'); }
-function analysisProgress(paper) { return paperProgressEntries(paper); }
+
 function renderResumeCard() {
   if (!resumeCard) return;
   const position = readPosition();
@@ -63,16 +69,20 @@ function renderResumeCard() {
   if (!paper) { resumeCard.hidden = true; resumeCard.replaceChildren(); return; }
   resumeCard.hidden = false;
   const copy = document.createElement('div'); copy.className = 'resume-card-copy';
-  const eyebrow = document.createElement('span'); eyebrow.className = 'resume-card-eyebrow'; eyebrow.textContent = '上次';
-  const title = document.createElement('strong'); title.textContent = `${paper.year}.${String(paper.month).padStart(2, '0')} · ${paperEdition(paper)}`; title.title = paper.title;
-  copy.append(eyebrow, title);
+  const eyebrow = document.createElement('span'); eyebrow.className = 'resume-card-eyebrow'; eyebrow.textContent = '上次阅读';
+  const title = document.createElement('strong'); title.textContent = paper.title;
+  const detail = document.createElement('span');
+  detail.className = 'resume-detail';
+  detail.textContent = [position.mode === 'practice' ? '做题' : '精读', position.sectionTitle,
+    position.sentenceNumber ? '第 ' + position.sentenceNumber + ' 句' : ''].filter(Boolean).join(' · ');
+  copy.append(eyebrow, title, detail);
   const actions = document.createElement('div'); actions.className = 'resume-card-actions';
-  const button = document.createElement('button'); button.type = 'button'; button.className = 'text-link resume-card-continue'; button.textContent = '继续 →'; button.setAttribute('aria-label', `继续阅读${paper.title}`);
-  button.addEventListener('click', () => openPaper(paper, position.mode === 'practice' ? 'practice' : 'intensive'));
+  const button = document.createElement('button'); button.type = 'button'; button.className = 'text-link resume-card-continue'; button.textContent = position.mode === 'practice' ? '继续做题 →' : '继续精读 →'; button.setAttribute('aria-label', `继续阅读${paper.title}`);
+  button.addEventListener('click', () => location.assign('?paper=' + encodeURIComponent(paper.id) + '&mode=' + (position.mode === 'practice' ? 'practice' : 'intensive')));
   const clear = document.createElement('button'); clear.type = 'button'; clear.className = 'text-link resume-card-clear'; clear.textContent = '×'; clear.setAttribute('aria-label', '清除阅读记录'); clear.title = '清除阅读记录';
   clear.addEventListener('click', () => {
     void progressStore.clear();
-    renderResumeCard();
+    renderResumeCard(); showPapers();
   });
   actions.append(button, clear);
   resumeCard.replaceChildren(copy, actions);
@@ -95,8 +105,8 @@ function setupCatalogue() {
   }
 }
 function showPapers() {
-  const query = search.value.trim().toLowerCase();
-  const visible = allPapers.filter((paper) => examLevels.includes(paper.exam_level) && (selectedYear === 'all' || String(paper.year) === selectedYear) && (!query || `${paper.title} ${paper.year} ${paper.exam_level}`.toLowerCase().includes(query)))
+  const query = search.value.toLowerCase().replace(/\s+/g, '');
+  const visible = allPapers.filter((paper) => examLevels.includes(paper.exam_level) && (selectedYear === 'all' || String(paper.year) === selectedYear) && (!query || `${paper.title} ${paper.year} ${paper.exam_level}`.toLowerCase().replace(/\s+/g, '').includes(query)))
     .sort(comparePaperOrder);
   yearFilters.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.year === selectedYear)));
   document.querySelector('#catalog-results-title').textContent = query ? '搜索结果' : selectedYear === 'all' ? '全部真题' : `${selectedYear} 年真题`;
@@ -133,15 +143,15 @@ function showPapers() {
       }
       target = year.months.get(paper.month);
     }
-    const item = document.createElement('a'); item.className = 'paper-row';
+    const item = document.createElement('a'); item.className = 'paper-row card-surface-default';
+    if (readPosition()?.itemId === paper.id) {
+      item.classList.replace('card-surface-default', 'card-surface-reading');
+      item.setAttribute('aria-current', 'true');
+    }
     if (paper.content_state === 'external') {
       item.href = paper.source_url; item.target = '_blank'; item.rel = 'noopener noreferrer';
     } else {
       item.href = `?paper=${encodeURIComponent(paper.id)}&mode=intensive`;
-      item.addEventListener('click', (event) => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault(); void openPaper(paper, 'intensive');
-      });
     }
     const copy = document.createElement('div'); copy.className = 'paper-row-copy';
     const heading = document.createElement(paper.exam_level === 'NEEP' ? 'h4' : 'h5'); heading.className = 'paper-row-title';
@@ -149,18 +159,11 @@ function showPapers() {
     const edition = document.createElement('span'); edition.className = 'paper-edition'; edition.setAttribute('aria-hidden', 'true'); edition.textContent = paperEdition(paper);
     heading.append(fullTitle, edition); copy.append(heading); item.append(copy);
     const typeLabel = paper.content_state === 'external' ? '原站资料' : paper.is_demo ? '本地演示' : paper.content_kind === 'original' ? '原创练习' : '';
-    const progressEntries = analysisProgress(paper);
-    if (typeLabel || progressEntries.length) {
-      const bottom = document.createElement('div'); bottom.className = 'paper-row-meta';
-      if (typeLabel) {
-        const type = document.createElement('span'); type.className = 'paper-type'; type.textContent = typeLabel; bottom.append(type);
-      }
-      if (progressEntries.length) {
-        const progress = document.createElement('span'); progress.className = 'paper-analysis-progress'; progress.title = progressEntries.join(' · ');
-        progressEntries.forEach(entry => progress.append(Object.assign(document.createElement('span'), { textContent: entry })));
-        bottom.append(progress);
-      }
-      copy.append(bottom);
+    if (typeLabel || item.hasAttribute('aria-current')) {
+      const type = document.createElement('span');
+      type.className = 'paper-type';
+      type.textContent = typeLabel || '上次阅读';
+      copy.append(type);
     }
     const arrow = document.createElement('span'); arrow.className = 'paper-card-arrow'; arrow.setAttribute('aria-hidden', 'true'); arrow.textContent = paper.content_state === 'external' ? '↗' : '→';
     item.append(arrow); target.append(item);
@@ -209,6 +212,8 @@ async function openPaper(summary, mode, writeHistory = true, loadedPaper = null)
     document.body.classList.add('reader-page');
     modeButtons.forEach((button) => { button.classList.toggle('active', button.dataset.readerMode === mode); button.setAttribute('aria-pressed', String(button.dataset.readerMode === mode)); });
     readerTitle.textContent = paper.title;
+    document.title = paper.title + ' · CET Reading';
+    bilingual.hidden = mode !== 'intensive';
     readerStatus.textContent = '';
     readerContent.replaceChildren();
     const position = readPosition();
@@ -229,7 +234,7 @@ async function openPaper(summary, mode, writeHistory = true, loadedPaper = null)
     window.scrollTo({ top: 0, behavior: 'instant' });
     readerTitle.focus({ preventScroll: true });
   } catch {
-    if (request === viewRequest) { status.textContent = '试卷加载失败，请重试。'; status.classList.remove('sr-only'); }
+    if (request === viewRequest) { readerStatus.textContent = '试卷加载失败，请刷新重试。'; }
   }
 }
 async function renderPractice(paper, request, chats) {
@@ -315,55 +320,48 @@ async function loadPapers() {
     const directRequest = directId
       ? fetch(`${apiBase}/api/papers/${encodeURIComponent(directId)}`).then(response => response.ok ? response.json() : null).catch(() => null)
       : Promise.resolve(null);
-    const [catalogResponse, directPaper] = await Promise.all([
-      fetch(`${apiBase}/api/papers?progress=true`),
-      directRequest,
-      progressStore.load(),
-    ]);
-    if (!catalogResponse.ok) throw new Error('paper request failed');
-    allPapers = (await catalogResponse.json()).papers ?? [];
-    setupCatalogue();
+    const catalog = fetch(`${apiBase}/api/papers`)
+      .then(response => response.ok ? response.json() : null).catch(() => null);
+    const [directPaper] = await Promise.all([directRequest, progressStore.load()]);
+    const mode = params.get('mode') === 'practice' ? 'practice' : 'intensive';
     if (directPaper?.content_state === 'local') {
-      await openPaper(directPaper, params.get('mode') === 'practice' ? 'practice' : 'intensive', true, directPaper);
+      allPapers = [directPaper];
+      await openPaper(directPaper, mode, false, directPaper);
     }
+    const data = await catalog;
+    if (!data) {
+      if (activePaper) return;
+      throw new Error('paper request failed');
+    }
+    allPapers = data.papers ?? [];
+    setupCatalogue();
     status.textContent = '题库已加载'; showPapers(); renderResumeCard();
     const paper = allPapers.find((item) => item.id === directId);
     if (paper && paper.content_state === 'local') {
-      if (activePaper?.id === paper.id) renderPager(activePaper, params.get('mode') === 'practice' ? 'practice' : 'intensive');
+      if (activePaper?.id === paper.id) renderPager(activePaper, new URLSearchParams(location.search).get('mode') === 'practice' ? 'practice' : 'intensive');
       else await openPaper(paper, params.get('mode') === 'practice' ? 'practice' : 'intensive', true, directPaper);
     }
   }
   catch { status.textContent = '暂时无法连接阅读题库。'; retryPapers.hidden = false; papers.innerHTML = '<div class="empty-state error-state"><strong>阅读内容加载失败</strong><span>请稍后再试，或确认后端服务正在运行。</span></div>'; }
-  finally { libraryResults.setAttribute('aria-busy', 'false'); }
-}
-modeButtons.forEach((button) => button.addEventListener('click', () => { if (activePaper) openPaper(allPapers.find((paper) => paper.id === activePaper.id), button.dataset.readerMode); }));
-retryPapers.addEventListener('click', loadPapers);
-async function refreshPaperProgress() {
-  if (document.visibilityState === 'hidden') return;
-  try {
-    const response = await fetch(`${apiBase}/api/papers?progress=true`, { signal: AbortSignal.timeout(15_000) });
-    if (!response.ok) return;
-    const fresh = (await response.json()).papers ?? [];
-    const updates = new Map(fresh.map((paper) => [paper.id, paper]));
-    allPapers = allPapers.map((paper) => updates.get(paper.id) ?? paper);
-    if (!library.hidden) showPapers();
-    if (activePaper) {
-      const summary = updates.get(activePaper.id);
-      if (summary) readerStatus.textContent = analysisProgress(summary).join(' · ');
+  finally {
+    if (!activePaper && !reader.hidden) {
+      reader.hidden = true;
+      library.hidden = false;
+      document.body.classList.remove('reader-page');
     }
-  } catch {
-    // Progress is supplementary. Keep the current catalogue when polling fails.
-  }
+    libraryResults.setAttribute('aria-busy', 'false'); }
 }
+modeButtons.forEach((button) => button.addEventListener('click', () => { if (activePaper) openPaper(activePaper, button.dataset.readerMode); }));
+retryPapers.addEventListener('click', loadPapers);
 function closeReader(writeHistory = true) {
   ++viewRequest; disposeIntensive?.(); disposeIntensive = null;
   reader.hidden = true; library.hidden = false;
   document.body.classList.remove('reader-page');
   if (writeHistory) history.pushState({}, '', location.pathname);
-  renderResumeCard();
+  showPapers(); renderResumeCard();
   library.scrollIntoView({ behavior: 'instant' });
 }
-document.querySelector('#close-reader').addEventListener('click', () => closeReader());
+document.querySelector('#close-reader').addEventListener('click', () => location.assign(location.pathname));
 window.addEventListener('popstate', () => {
   const params = new URLSearchParams(location.search);
   const paper = allPapers.find(item => item.id === params.get('paper'));
@@ -371,4 +369,3 @@ window.addEventListener('popstate', () => {
   else closeReader(false);
 });
 search.addEventListener('input', showPapers); loadPapers();
-setInterval(() => { void refreshPaperProgress(); }, 10_000);

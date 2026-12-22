@@ -22,7 +22,6 @@ export function createReaderToolbar(target: HTMLElement, options: { appearanceOn
     const active = browserFullscreen || fallbackFullscreen;
     document.documentElement.classList.toggle('reading-fullscreen', active);
     if (fullscreenButton) {
-      fullscreenButton.hidden = active;
       fullscreenButton.textContent = active ? '退出全屏' : '全屏';
       fullscreenButton.setAttribute('aria-pressed', String(active));
       fullscreenButton.title = active ? '退出全屏（Esc）' : '进入全屏';

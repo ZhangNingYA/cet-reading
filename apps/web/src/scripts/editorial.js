@@ -46,8 +46,6 @@ export const state = {
   bgPref: 'light', // light | paper
   activeArticleId: null,
   bilingual: true,
-  readerPaperTheme: false,
-  readerFontSize: 17,
 };
 const key = 'cet-reading:editorial';
 function changed() {
@@ -64,9 +62,28 @@ function changed() {
   document.dispatchEvent(new Event('preferences'));
 }
 // Settings dropdown
+const navButton = document.getElementById('nav-toggle');
+const nav = document.getElementById('main-nav');
+function setNav(open) {
+  nav.classList.toggle('is-open', open);
+  navButton.setAttribute('aria-expanded', String(open));
+}
+navButton.addEventListener('click', () =>
+  setNav(!nav.classList.contains('is-open')),
+);
+document.addEventListener('click', (e) => {
+  if (!navButton.contains(e.target) && !nav.contains(e.target)) setNav(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && nav.classList.contains('is-open')) {
+    setNav(false);
+    navButton.focus();
+  }
+});
 const settingsBtn = document.getElementById('settingsBtn');
 const settingsMenu = document.getElementById('settingsMenu');
 settingsBtn.addEventListener('click', (e) => {
+  setNav(false);
   e.stopPropagation();
   settingsMenu.classList.toggle('hidden');
 });
@@ -141,3 +158,13 @@ try {
     document.querySelector('[data-bg="paper"]').click();
 } catch {}
 icons();
+
+// Lists restored from the back/forward cache may predate a reading session.
+window.addEventListener('pageshow', (event) => {
+  if (
+    event.persisted &&
+    !document.body.classList.contains('reader-page') &&
+    document.querySelector('#library, #news-library, #home-title')
+  )
+    location.reload();
+});

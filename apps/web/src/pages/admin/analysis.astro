@@ -13,7 +13,7 @@ const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
       </div>
     </header>
 
-    <div class="admin-summary" aria-label="当前任务数量">
+    <div class="admin-summary hero-editorial" aria-label="当前任务数量">
       <div><span class="admin-summary-dot is-running" aria-hidden="true"></span><span>生成中</span><strong id="admin-running">—</strong></div>
       <div><span class="admin-summary-dot" aria-hidden="true"></span><span>排队中</span><strong id="admin-pending">—</strong></div>
       <button id="admin-show-failed" type="button" aria-label="查看失败任务"><span class="admin-summary-dot is-failed" aria-hidden="true"></span><span>失败</span><strong id="admin-failed">—</strong><span class="admin-summary-arrow" aria-hidden="true">↗</span></button>

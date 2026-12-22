@@ -99,7 +99,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
   const newsMode = paper.content_kind === 'news';
   const analysisTabs: [AnalysisTab, string][] = newsMode
     ? [['translation', '翻译'], ['vocabulary', '词组/词汇']]
-    : [['translation', '翻译'], ['structure', '结构'], ['pattern', '句型'], ['vocabulary', '词汇']];
+    : [['translation', '翻译'], ['structure', '结构'], ['pattern', '句型'], ['vocabulary', '词组/词汇']];
   const { navigation, selectSection } = createSectionNavigation(paper.sections, showSection, '精读章节', paper.exam_level);
   const layout = element('div', 'intensive-layout');
   const documentColumn = element('div', 'reading-document');
@@ -122,6 +122,10 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       void selectSentence(selected.sentence, selected.element, selected.wordIndex, true);
     }
   });
+  const prev = element('button', 'analysis-next', '上一句');
+  prev.type = 'button';
+  prev.setAttribute('aria-keyshortcuts', 'ArrowUp');
+  prev.addEventListener('click', () => moveSentence(-1, true));
   const next = element('button', 'analysis-next', '下一句');
   next.type = 'button';
   next.title = '下一句（↓ 键）';
@@ -167,7 +171,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     updateProgress();
   };
   askAi.addEventListener('click', () => { if (selected) openSentenceChat(selected.sentence); });
-  actions.append(next, askAi);
+  actions.append(prev, next, askAi);
   paneHeader.append(context, actions);
   const notice = element('p', 'analysis-feedback');
   notice.setAttribute('role', 'status');
@@ -185,7 +189,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
   paneFooter.append(shortcuts, regenerate);
   pane.append(paneHeader, notice, paneBody, paneFooter);
   layout.append(documentColumn, pane);
-  const toolbar = createReaderToolbar(target, { fullscreen: ['CET4', 'CET6'].includes(paper.exam_level) });
+  const toolbar = createReaderToolbar(target, { fullscreen: true });
   const progress = element('progress', 'reading-progress');
   progress.max = 100;
   progress.value = 0;
@@ -228,12 +232,15 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     preservePanePosition(() => {
       void selectSentence(adjacent.sentence, adjacent.element, null, false, true);
     });
-    if (focusNext) (next.disabled ? adjacent.element : next).focus({ preventScroll: true });
+    const trigger = direction === 1 ? next : prev;
+    if (focusNext) (trigger.disabled ? adjacent.element : trigger).focus({ preventScroll: true });
   }
   function updateActions() {
     const sentence = selected?.sentence;
     const request = sentence ? requests.get(cacheKey(sentence)) : undefined;
     next.hidden = !sentence || questionTextReferences.has(sentence.id);
+    prev.hidden = next.hidden;
+    prev.disabled = !adjacentSentence(-1);
     next.disabled = !adjacentSentence(1);
     next.textContent = next.disabled ? '已到末句' : '下一句';
     regenerate.hidden = !sentence || !completed.has(cacheKey(sentence));
@@ -344,6 +351,14 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     });
   }
 
+  function updateTranslations() {
+    for (const row of documentColumn.querySelectorAll<HTMLElement>('[data-translation]')) {
+      const translations = activeSentences.filter(item => String(item.paragraphIndex) === row.dataset.translation)
+        .map(item => completed.get(cacheKey(item))?.translation);
+      row.textContent = translations.filter(Boolean).join('');
+    }
+  }
+
   async function prefetchCachedAnalyses(section: StudySection) {
     const running = prefetchPromises.get(section.id);
     if (running) return running;
@@ -435,6 +450,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     }
     if (!response.result?.tokens || (!newsMode && !isFullAnalysis(response.result)) || (newsMode && !response.result?.vocabulary)) throw new AnalysisFailure(analysisErrorMessage('invalid_result'));
     completed.set(cacheKey(sentence), response.result);
+    updateTranslations();
     return response.result;
   }
 
@@ -770,18 +786,9 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       tabs.append(button);
     }
     body.setAttribute('aria-labelledby', `analysis-tab-${activeTab}`);
-    if (activeTab === 'translation') body.append(element('p', 'sentence-translation', analysis.translation));
-    else if (activeTab === 'pattern' && isFullAnalysis(analysis)) {
-      body.append(element('p', 'sentence-pattern', analysis.pattern));
-      const points = element('ul', 'analysis-key-points');
-      for (const point of analysis.keyPoints ?? []) points.append(element('li', '', point));
-      body.append(points);
-    } else if (activeTab === 'vocabulary') {
-      if (!analysis.vocabulary?.length) {
-        body.append(element('p', 'analysis-empty', analysis.vocabulary ? '暂无重点词汇' : '重新生成以补充重点单词和词组'));
-      } else {
+    function appendVocabulary(items: NonNullable<AnalysisResult['vocabulary']>) {
         const list = element('div', 'vocabulary-list');
-        for (const item of analysis.vocabulary) {
+        for (const item of items) {
           const row = element('button', 'vocabulary-item');
           row.type = 'button';
           row.dataset.kind = item.kind;
@@ -792,6 +799,25 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
           list.append(row);
         }
         body.append(list);
+    }
+    if (activeTab === 'translation') {
+      body.append(element('p', 'sentence-translation', analysis.translation));
+      const phrases = analysis.vocabulary?.filter(item => item.kind === 'phrase');
+      if (phrases?.length) {
+        body.append(element('h4', 'phrase-heading', '词组与搭配'));
+        appendVocabulary(phrases);
+      }
+    }
+    else if (activeTab === 'pattern' && isFullAnalysis(analysis)) {
+      body.append(element('p', 'sentence-pattern', analysis.pattern));
+      const points = element('ul', 'analysis-key-points');
+      for (const point of analysis.keyPoints ?? []) points.append(element('li', '', point));
+      body.append(points);
+    } else if (activeTab === 'vocabulary') {
+      if (!analysis.vocabulary?.length) {
+        body.append(element('p', 'analysis-empty', analysis.vocabulary ? '暂无重点词汇' : '重新生成以补充重点单词和词组'));
+      } else {
+        appendVocabulary(analysis.vocabulary);
       }
     } else if (!newsMode && isFullAnalysis(analysis)) {
       body.append(element('p', 'grammar-summary', [analysis.grammar.sentenceType, analysis.grammar.tense, analysis.grammar.voice].filter(Boolean).join(' · ')));
@@ -807,6 +833,16 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       body.append(structure);
     }
     paneBody.append(tabs, body);
+    const prior = adjacentSentence(-1);
+    if (prior) {
+      const translation = completed.get(cacheKey(prior.sentence))?.translation;
+      const previous = element('button', 'prior-translation');
+      previous.type = 'button';
+      previous.append(element('strong', '', '上一句'), element('span', '', translation || '查看上一句解析 →'));
+      previous.addEventListener('click', () => moveSentence(-1, true));
+      if (activeTab === 'translation') body.firstElementChild?.after(previous);
+      else paneBody.append(previous);
+    }
     updateProgress();
     revealInlineAnalysis();
   }
@@ -918,7 +954,9 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
           const label = original?.match(/^\[([A-Z])\]/)?.[1];
           if (label) paragraph.append(element('span', 'paragraph-label', `${label} `));
         }
-        block.append(paragraph);
+        const translation = element('p', 'paragraph-translation');
+        translation.dataset.translation = String(paragraphIndex);
+        block.append(paragraph, translation);
       } else paragraph.append(document.createTextNode(' '));
       paragraph.append(renderSentence(sentence, underlined.map(range => ({ start: range.start - paragraphOffset, end: range.end - paragraphOffset }))));
       paragraphOffset += sentence.source.length + 1;
@@ -928,7 +966,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     documentColumn.replaceChildren(block);
     if (sentences.length) {
       void loadChatStatus(sentences);
-      void prefetchCachedAnalyses(section);
+      void prefetchCachedAnalyses(section).then(updateTranslations);
       if (isInitialSection && options.initialSectionId === section.id && options.initialSentenceId) {
         const sentence = sentences.find(item => item.id === options.initialSentenceId);
         if (sentence) requestAnimationFrame(() => {
@@ -1008,6 +1046,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     if (event.key === 'Escape') {
       if (sentenceChatElement) { closeSentenceChat(true); return; }
       if (panelOpen) dismiss();
+      else if (document.documentElement.classList.contains('reading-fullscreen')) void toolbar.toggleFullscreen();
       return;
     }
     const key = event.key.toLowerCase();
@@ -1040,6 +1079,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       event.preventDefault();
       if (event.repeat) return;
       if (panelOpen) dismiss();
+      else if (document.documentElement.classList.contains('reading-fullscreen')) void toolbar.toggleFullscreen();
       else void selectSentence(selection.sentence, selection.element, selection.wordIndex);
       return;
     }

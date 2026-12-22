@@ -1,7 +1,7 @@
 import { icons, state } from './editorial.js';
 import { createReadingProgressStore } from './reading-progress';
 import { createReadingCompletionStore } from './reading-completion';
-import { tokenize } from '@cet-reading/contracts/tokens';
+import { mountIntensive } from './intensive-reader';
 // Difficulty badge colors
 const difficultyStyles = {
   考研: 'bg-purple-50 text-purple-700 border-purple-200/70',
@@ -299,43 +299,9 @@ document
   .addEventListener('click', function () {
     state.bilingual = !state.bilingual;
     this.textContent = state.bilingual ? '双语对照' : '纯英阅读';
-    this.className = state.bilingual
-      ? 'px-2.5 py-1 rounded-lg border border-hairline text-xs font-medium bg-sage-tint text-forest transition-colors'
-      : 'px-2.5 py-1 rounded-lg border border-hairline text-xs font-medium bg-white text-gray-700 transition-colors';
-    document
-      .querySelectorAll('[data-translation]')
-      .forEach((el) => (el.hidden = !state.bilingual));
+    this.setAttribute('aria-pressed', String(state.bilingual));
+    document.body.classList.toggle('english-only', !state.bilingual);
   });
-document.getElementById('fontDecBtn').addEventListener('click', () => {
-  state.readerFontSize = Math.max(14, state.readerFontSize - 1);
-  document.getElementById('readerContent').style.fontSize =
-    `${state.readerFontSize}px`;
-});
-document.getElementById('fontIncBtn').addEventListener('click', () => {
-  state.readerFontSize = Math.min(22, state.readerFontSize + 1);
-  document.getElementById('readerContent').style.fontSize =
-    `${state.readerFontSize}px`;
-});
-
-document
-  .getElementById('readerThemeBtn')
-  .addEventListener('click', function () {
-    state.readerPaperTheme = !state.readerPaperTheme;
-    document.getElementById('readerBody').style.backgroundColor =
-      state.readerPaperTheme ? '#FBF7EE' : '#FFFFFF';
-    this.textContent = state.readerPaperTheme ? '素雅白底' : '护眼米黄';
-  });
-
-document.getElementById('readerBody').addEventListener('scroll', function () {
-  const pct = Math.min(
-    100,
-    Math.round(
-      (this.scrollTop / Math.max(1, this.scrollHeight - this.clientHeight)) *
-        100,
-    ),
-  );
-  document.getElementById('readerScrollProgress').style.width = `${pct}%`;
-});
 
 const el = (id) => document.getElementById(id);
 const api = el('news-library').dataset.apiBase;
@@ -357,16 +323,10 @@ const time = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',
   minute: '2-digit',
 });
-const overlay = el('readerOverlay'),
-  body = el('readerBody'),
-  pop = el('vocabPopover');
 let articles = [],
   previous,
   cursor,
-  current,
-  session,
-  lastFocus,
-  timer;
+  current;
 const positions = new Map();
 try {
   for (const [id, pos] of JSON.parse(
@@ -461,7 +421,8 @@ function render() {
       hero.minutes +
       ' 分钟';
     el('heroProgressBar').style.width = hero.progress + '%';
-    el('heroContinueBtn').onclick = () => openReader(hero.id, true);
+    el('heroContinueBtn').onclick = () =>
+      location.assign('?article=' + encodeURIComponent(hero.id));
   }
   renderFilterCounts();
   renderFeed();
@@ -509,12 +470,6 @@ async function load(older = false) {
   }
 }
 el('more').onclick = () => load(Boolean(cursor));
-el('feedContainer').onclick = (e) => {
-  const link = e.target.closest('.article-card');
-  if (!link || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-  e.preventDefault();
-  openReader(new URL(link.href).searchParams.get('article'), true);
-};
 document.addEventListener('preferences', () => {
   if (articles.length) render();
 });
@@ -534,52 +489,10 @@ function remember(sentence) {
   persistPositions();
   progress.save(pos);
 }
-function closeReader() {
-  clearTimeout(timer);
-  session?.abort();
-  session = null;
-  overlay.classList.add('hidden');
-  pop.classList.add('hidden');
-  document.body.style.overflow = '';
-  el('news-library').inert = false;
-  document.querySelector('header').inert = false;
-  if (current) {
-    previous = current;
-    render();
-    current = null;
-    const focus = lastFocus?.isConnected
-      ? lastFocus
-      : Array.from(document.querySelectorAll('.article-card')).find(
-          (link) => link.href === lastFocus?.href,
-        );
-    focus?.focus({ preventScroll: true });
-  }
-}
-function exitReader() {
-  if (history.state?.reader) history.back();
-  else {
-    history.replaceState(null, '', location.pathname);
-    closeReader();
-  }
-}
-el('closeReaderBtn').onclick = exitReader;
-overlay.onclick = (e) => {
-  if (e.target === overlay) exitReader();
-};
-document.addEventListener('keydown', (e) => {
-  if (!session || e.key !== 'Escape') return;
-  if (!pop.classList.contains('hidden')) pop.classList.add('hidden');
-  else exitReader();
-});
-el('closePopBtn').onclick = () => pop.classList.add('hidden');
-document.addEventListener('click', (e) => {
-  if (!pop.contains(e.target) && !e.target.closest('[data-token]'))
-    pop.classList.add('hidden');
-});
 el('toggleCompleteBtn').onclick = async () => {
   const art = current;
   if (!art) return;
-  clearTimeout(timer);
+
   const button = el('toggleCompleteBtn');
   button.disabled = true;
   try {
@@ -602,20 +515,10 @@ el('toggleCompleteBtn').onclick = async () => {
   }
 };
 
-async function openReader(id, push = false) {
-  closeReader();
-  const signal = (session = new AbortController()).signal;
-  lastFocus = document.activeElement;
+async function openReader(id) {
   try {
     const path = '/api/news/' + encodeURIComponent(id);
-    const raw = await request(path, signal);
-    if (signal.aborted) return;
-    if (push)
-      history.pushState(
-        { reader: true },
-        '',
-        '?article=' + encodeURIComponent(id),
-      );
+    const raw = await request(path);
     const sentences = raw.sentences.filter((s) => s.id !== id + '-title');
     sentences.forEach((s, i) => (s.number = i + 1));
     const saved = done.has(id) ? null : positions.get(id);
@@ -633,68 +536,29 @@ async function openReader(id, push = false) {
       'px-2.5 py-0.5 rounded-full font-medium border ' +
       (difficultyStyles[art.difficulty] || '');
     el('readerModeTag').textContent = art.mode;
-    el('readerMetaStats').textContent =
-      art.words + ' 词 · 约 ' + art.minutes + ' 分钟';
+    document.title = art.title + ' · CET Reading';
+    el('toggleCompleteBtn').hidden = false;
     const content = el('readerContent');
-    content.style.fontSize = state.readerFontSize + 'px';
-    content.replaceChildren();
-    const rows = new Map(),
-      results = new Map(),
-      blocks = new Map();
-    for (const sentence of sentences) {
-      const key = sentence.sectionId + ':' + sentence.paragraphIndex;
-      if (!blocks.has(key)) {
-        const block = document.createElement('div');
-        block.className = 'space-y-2';
-        block.dataset.first = String(sentence.number);
-        block.innerHTML =
-          '<p class="leading-[1.85]"></p><p data-translation class="font-sans text-[13px] text-gray-500 leading-relaxed pl-3 border-l-2 border-sage-border empty:hidden"></p>';
-        block.lastChild.hidden = !state.bilingual;
-        blocks.set(key, block);
-        content.append(block);
-      }
-      const block = blocks.get(key);
-      const span = document.createElement('span');
-      span.dataset.sentence = sentence.id;
-      block.firstChild.append(span, ' ');
-      rows.set(sentence.id, { span, sentence, block });
-      paint(sentence);
-    }
-    function paint(sentence, result) {
-      const { span, block } = rows.get(sentence.id);
-      if (result) results.set(sentence.id, result);
-      span.replaceChildren();
-      let offset = 0;
-      for (const token of tokenize(sentence.source)) {
-        span.append(sentence.source.slice(offset, token.charStart));
-        if (token.kind === 'word') {
-          const button = document.createElement('button');
-          button.textContent = token.text;
-          button.dataset.token = token.index;
-          button.className = 'hover:text-forest';
-          // Keep the paper quiet. All words remain clickable.
-          if (sentence.number === Number(block.dataset.first) &&
-              result?.vocabulary?.[0]?.ranges?.[0]?.tokenStart === token.index)
-            button.classList.add('vocab-word');
-          span.append(button);
-        } else span.append(token.text);
-        offset = token.charEnd;
-      }
-      span.append(sentence.source.slice(offset));
-      if (result)
-        block.lastChild.textContent = Array.from(
-          block.firstChild.children,
-          (s) => results.get(s.dataset.sentence)?.translation || '',
-        ).join('');
-    }
-    function meaning(result, index) {
-      return (
-        result?.tokens?.find((t) => t.index === index)?.contextMeaning ||
-        result?.vocabulary?.find((v) =>
-          v.ranges.some((r) => index >= r.tokenStart && index < r.tokenEnd),
-        )?.meaning
-      );
-    }
+    mountIntensive(
+      {
+        ...raw,
+        sentences,
+        sections: raw.sections.map((section) => ({
+          ...section,
+          paragraphs: section.paragraphs.slice(1),
+        })),
+      },
+      api,
+      content,
+      {
+        analysisPath: path + '/analyses',
+        hideNavigation: true,
+        initialSectionId: saved?.sectionId,
+        initialSentenceId: saved?.sentenceId,
+        onPositionChange: (_, sentenceId) =>
+          remember(sentences.find((s) => s.id === sentenceId)),
+      },
+    );
     const credit = document.createElement('p');
     credit.className = 'text-xs font-sans text-gray-500';
     credit.append(raw.author || '');
@@ -712,150 +576,15 @@ async function openReader(id, push = false) {
       credit.append(' · ', link);
     }
     content.append(credit);
-    overlay.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
-    el('news-library').inert = true;
-    document.querySelector('header').inert = true;
-    el('closeReaderBtn').focus();
-    body.scrollTop = 0;
-    el('readerScrollProgress').style.width = '0%';
-    const prefetch = Promise.all(
-      raw.sections.map(async (section) => {
-        const data = await request(
-          path +
-            '/analyses?mode=intensive&section=' +
-            encodeURIComponent(section.id),
-          signal,
-        );
-        if (signal.aborted) return;
-        for (const entry of data.analyses) {
-          const s = rows.get(entry.sentenceId)?.sentence;
-          if (s && s.source === entry.source && entry.result)
-            paint(s, entry.result);
-        }
-      }),
-    ).catch(() => {});
-    let touched = false;
-    body.tabIndex = 0;
-    function restore() {
-      const row = rows.get(saved?.sentenceId);
-      if (!signal.aborted && !touched && row && row.sentence.number > 1)
-        body.scrollTop +=
-          row.span.getBoundingClientRect().top -
-          body.getBoundingClientRect().top -
-          36;
-    }
-    restore();
-    prefetch.then(restore);
-    body.onscroll = () => {
-      if (signal.aborted) return;
-      pop.classList.add('hidden');
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (signal.aborted || !touched) return;
-        const top = body.getBoundingClientRect().top + 38;
-        const row = Array.from(rows.values()).find(
-          (r) => r.span.getBoundingClientRect().bottom >= top,
-        );
-        remember(
-          body.scrollTop + body.clientHeight >= body.scrollHeight - 2
-            ? sentences.at(-1)
-            : row?.sentence,
-        );
-      }, 200);
-    };
-    body.onwheel =
-      body.ontouchstart =
-      body.onpointerdown =
-      body.onkeydown =
-        () => {
-          touched = true;
-        };
-    let lookup = 0;
-    content.onclick = async (e) => {
-      const button = e.target.closest('[data-token]');
-      if (!button) return;
-      const s = rows.get(
-        button.closest('[data-sentence]').dataset.sentence,
-      ).sentence;
-      const index = Number(button.dataset.token);
-      const seq = ++lookup;
-      touched = true;
-      remember(s);
-      const rect = button.getBoundingClientRect();
-      el('popWord').textContent = button.textContent;
-      el('popPhonetic').textContent = '';
-      el('popDef').textContent = '正在读取释义…';
-      pop.classList.remove('hidden');
-      function position() {
-        pop.style.left =
-          Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, rect.left)) +
-          'px';
-        pop.style.top =
-          Math.max(
-            8,
-            rect.bottom + pop.offsetHeight + 12 > innerHeight
-              ? rect.top - pop.offsetHeight - 8
-              : rect.bottom + 8,
-          ) + 'px';
-      }
-      position();
-      try {
-        await prefetch;
-        if (signal.aborted || seq !== lookup) return;
-        let result = results.get(s.id);
-        if (!result) {
-          const endpoint =
-            '/api/sentences/' +
-            encodeURIComponent(s.id) +
-            '/analyze?mode=intensive&interactive=true';
-          let data = await request(endpoint, signal, 'POST');
-          for (let i = 0; data.status !== 'ready'; i++) {
-            if (!data.jobId || i >= 180 || signal.aborted || seq !== lookup)
-              throw new Error();
-            await new Promise((resolve) => setTimeout(resolve, 1500));
-            const job = await request(
-              '/api/jobs/' + encodeURIComponent(data.jobId),
-              signal,
-            );
-            if (job.status === 'failed') throw new Error();
-            if (job.status === 'succeeded')
-              data = job.result
-                ? { status: 'ready', result: job.result }
-                : await request(endpoint, signal, 'POST');
-          }
-          result = data.result;
-          if (signal.aborted) return;
-          paint(s, result);
-        }
-        if (seq !== lookup) return;
-        const token = result.tokens?.find((t) => t.index === index);
-        el('popPhonetic').textContent = token?.phonetic || token?.pos || '';
-        el('popDef').textContent =
-          meaning(result, index) || result.translation || '暂无释义';
-        position();
-      } catch {
-        if (!signal.aborted && seq === lookup)
-          el('popDef').textContent = '暂时无法读取释义，请重试';
-      }
-    };
   } catch (error) {
-    if (!signal.aborted) {
-      console.error(error);
-      closeReader();
-      showToast('文章加载失败，请重试');
-    }
+    console.error(error);
+    el('readerTitle').textContent = '文章加载失败，请刷新重试';
   }
-}
-function route() {
-  const id = new URL(location.href).searchParams.get('article');
-  if (id) openReader(id);
-  else closeReader();
 }
 Promise.all([progress.load(), done.load()]).then(() => {
   const last = progress.read();
   if (last) positions.set(last.itemId, last);
-  load();
-  route();
-  window.addEventListener('popstate', route);
+  const id = new URL(location.href).searchParams.get('article');
+  if (id) openReader(id);
+  else load();
 });

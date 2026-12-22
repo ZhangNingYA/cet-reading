@@ -1,87 +1,20 @@
 ---
-import '../styles/global.css';
+import Editorial from './Editorial.astro';
 import '../styles/reader.css';
 import '../styles/reading-room.css';
 import '../styles/article-chat.css';
 import '../styles/miniprogram.css';
-import '../styles/site-appearance.css';
-import { homeSections } from '../data/sections';
-
-const {
-  title = 'CET Reading · 英语阅读',
-  description = '从读懂一句，到读透一篇。逐句翻译、语法拆解与语境词义，让每一次英语阅读都有收获。',
-  bodyClass,
-} = Astro.props;
-const isHome = Astro.url.pathname === '/';
+import '../styles/study.css';
 ---
-<!doctype html>
-<html lang="zh-CN" data-site-theme="paper">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content={description} />
-    <meta name="theme-color" content="#ffffff" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>{title}</title>
-    <script is:inline>
-    (() => {
-      // Set the site palette before the first paint and carry over the old reader choice.
-      try {
-        const current = localStorage.getItem('cet-reading:appearance:v1');
-        const old = JSON.parse(localStorage.getItem('cet-reading:reader-preferences') || '{}').theme;
-        const theme = ['paper', 'light', 'sage', 'classic', 'night'].includes(current || old) ? current || old : 'paper';
-        document.documentElement.dataset.siteTheme = theme;
-        const colors = { paper: '#f6efe6', light: '#eef3f1', sage: '#f3eff4', classic: '#f6f7f6', night: '#24262b' };
-        document.querySelector('meta[name="theme-color"]').content = colors[theme];
-      } catch {}
-      const fromMiniProgram = new URLSearchParams(window.location.search).get('from') === 'miniprogram';
-      if (fromMiniProgram) document.documentElement.classList.add('in-miniprogram');
-      try {
-        if (fromMiniProgram) window.sessionStorage.setItem('cet-reading:miniprogram', '1');
-        if (window.sessionStorage.getItem('cet-reading:miniprogram') === '1') {
-          document.documentElement.classList.add('in-miniprogram');
-        }
-      } catch {
-        // Storage can be unavailable in private webviews; the page remains usable.
-      }
-    })();
-    </script>
-  </head>
-  <body id="top" class:list={[isHome && 'home-page', bodyClass]}>
-    <a class="skip-link" href="#content">跳到内容</a>
-    <header class="site-header">
-      <div class="container header-inner">
-        <a class="brand" href="/" aria-label="CET Reading 首页">
-          <span class="brand-name"><span class="brand-initials">CET</span><span class="brand-divider" aria-hidden="true">/</span><span class="brand-word">reading</span></span>
-        </a>
-        <nav class="site-nav" aria-label="网站导航">
-            <a href="/" aria-current={isHome ? 'page' : undefined}>首页</a>
-            {homeSections.map((section) => (
-              <a href={`/${section.slug}/`} aria-current={Astro.url.pathname === `/${section.slug}/` ? 'page' : undefined}>{section.label}</a>
-            ))}
-            <a class="site-nav-admin" href="/admin/analysis/" aria-current={Astro.url.pathname.startsWith('/admin/') ? 'page' : undefined} title="打开精读管理">管理</a>
-        </nav>
-        <details class="site-appearance" data-site-appearance>
-          <summary aria-label="阅读设置"><span class="appearance-dot" aria-hidden="true"></span>阅读设置<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></summary>
-          <div class="appearance-panel" role="group" aria-label="阅读设置">
-            <p>阅读设置</p><div class="reader-setting-block"><span class="reader-setting-label">列表字号</span><div class="reader-setting-buttons" role="group" aria-label="列表字号"><button type="button" data-reader-font="S" aria-pressed="false">小</button><button type="button" data-reader-font="M" aria-pressed="true">中</button><button type="button" data-reader-font="L" aria-pressed="false">大</button></div></div><div class="reader-setting-block"><span class="reader-setting-label">文章摘要</span><button type="button" class="reader-setting-toggle" data-reader-summary="true" aria-pressed="true">显示中文主题</button></div><div class="reader-setting-block"><span class="reader-setting-label">阅读背景</span>
-            <div class="appearance-options">
-              {[{id:'paper',name:'暖杏',note:'温暖耐读'}, {id:'light',name:'云雾',note:'舒适安静'}, {id:'sage',name:'黛紫',note:'高级潮流'}, {id:'classic',name:'标准',note:'清爽白底'}, {id:'night',name:'夜墨',note:'低亮深色'}].map(theme => (
-                <button type="button" data-site-theme={theme.id} aria-pressed={theme.id === 'paper'}><span class="appearance-preview" aria-hidden="true">Aa</span><span><strong>{theme.name}</strong><small>{theme.note}</small></span></button>
-              ))}
-            </div>
-          </div>
-            </div>
-        </details>
-      </div>
-    </header>
-    <nav class="mobile-bottom-nav" aria-label="移动端导航">
-      <a href="/" aria-current={isHome ? 'page' : undefined}><span aria-hidden="true">⌂</span>首页</a>
-      <a href="/news/" aria-current={Astro.url.pathname === '/news/' ? 'page' : undefined}><span aria-hidden="true">▤</span>新闻</a>
-      <a href="/admin/analysis/"><span aria-hidden="true">○</span>我的</a>
-    </nav>
-    <main id="content"><slot /></main>
-  </body>
-</html>
-
-<script>import '../scripts/site-appearance';</script>
+<Editorial {...Astro.props} bodyClass={Astro.props.bodyClass || 'management-page'}>
+  <script is:inline>
+    const mini = new URLSearchParams(location.search).get('from') === 'miniprogram';
+    if (mini) document.documentElement.classList.add('in-miniprogram');
+    try {
+      if (mini) sessionStorage.setItem('cet-reading:miniprogram','1');
+      if (sessionStorage.getItem('cet-reading:miniprogram') === '1') document.documentElement.classList.add('in-miniprogram');
+    } catch {}
+  </script>
+  <a class="skip-link" href="#content">跳到内容</a>
+  <main id="content"><slot /></main>
+</Editorial>
