@@ -2,7 +2,7 @@
 import '../styles/editorial.css';
 import { homeSections } from '../data/sections';
 const links = [{ slug: '', label: '首页' }, ...homeSections, { slug: 'admin/analysis', label: '管理' }];
-const path = Astro.url.pathname.replace(/\/$/, '');
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const { bodyClass, description, title } = Astro.props;
 ---
 <!DOCTYPE html>
