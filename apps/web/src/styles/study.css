@@ -275,8 +275,7 @@ body.reader-page .editorial-header {
   font: 500 clamp(26px, 4vw, 36px)/1.22 var(--reading-font);
   margin: 14px 0 8px;
 }
-#readerCnTitle,
-.phrase-heading {
+#readerCnTitle {
   color: var(--accent);
   font: 500 14px/1.65 var(--sans);
 }
@@ -317,8 +316,8 @@ body.reader-page .editorial-header {
 .prior-translation:hover {
   color: var(--accent);
 }
-.phrase-heading {
-  margin: 14px 0 6px;
+.analysis-tabs {
+  flex-wrap: wrap;
 }
 #toggleBilingualBtn[aria-pressed='true'] {
   background: var(--accent-pale);
@@ -367,10 +366,6 @@ body.reader-page .editorial-header {
 #content .prior-translation {
   margin: 12px 0 0;
   padding: 10px 0 0;
-}
-#content .prior-translation + .phrase-heading {
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
 }
 
 html.reading-fullscreen #content .reader-topline {

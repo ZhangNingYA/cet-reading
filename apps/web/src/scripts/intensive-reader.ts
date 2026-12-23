@@ -35,7 +35,7 @@ type StudyPaper = {
   sentences: StudySentence[];
 };
 type Selection = { sentence: StudySentence; element: HTMLElement; wordIndex: number | null };
-type AnalysisTab = 'translation' | 'structure' | 'pattern' | 'vocabulary';
+type AnalysisTab = 'word' | 'translation' | 'structure' | 'pattern' | 'vocabulary';
 type AnalysisResult = SentenceAnalysis | NewsSentenceAnalysis;
 type AnalysisRequest = { promise: Promise<AnalysisResult>; regenerating: boolean; controller: AbortController };
 const isFullAnalysis = (value: AnalysisResult): value is SentenceAnalysis => 'grammar' in value;
@@ -97,9 +97,11 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
   let sentenceChatElement: HTMLElement | undefined;
   let splitParagraph: { original: HTMLParagraphElement; continuation: HTMLParagraphElement | null } | null = null;
   const newsMode = paper.content_kind === 'news';
-  const analysisTabs: [AnalysisTab, string][] = newsMode
+  const sentenceTabs: [AnalysisTab, string][] = newsMode
     ? [['translation', '翻译'], ['vocabulary', '词组/词汇']]
     : [['translation', '翻译'], ['structure', '结构'], ['pattern', '句型'], ['vocabulary', '词组/词汇']];
+  const wordTabs: [AnalysisTab, string][] = [['word', '词义'], ...sentenceTabs];
+  let analysisTabs = sentenceTabs;
   const { navigation, selectSection } = createSectionNavigation(paper.sections, showSection, '精读章节', paper.exam_level);
   const layout = element('div', 'intensive-layout');
   const documentColumn = element('div', 'reading-document');
@@ -592,6 +594,9 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     clearTimeout(positionTimer);
     lastReadSentenceId = sentence.id;
     options.onPositionChange?.(sentence.sectionId, sentence.id);
+    analysisTabs = wordIndex === null ? sentenceTabs : wordTabs;
+    if (!regenerate && wordIndex !== null) activeTab = 'word';
+    if (wordIndex === null && activeTab === 'word') activeTab = 'translation';
     selected = { sentence, element: source, wordIndex };
     lastSelection = selected;
     panelOpen = true;
@@ -738,6 +743,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     wordDetail.replaceChildren();
     wordDetail.hidden = true;
     paneTitle.hidden = false;
+    let wordMeaning: string | undefined;
     if (selected.wordIndex !== null) {
       const token = analysis.tokens.find(token => token.index === selected?.wordIndex);
       if (token?.kind === 'word') {
@@ -746,13 +752,13 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
         const lemma = 'lemma' in token && typeof token.lemma === 'string' ? token.lemma : undefined;
         heading.append(element('strong', 'word-headword', token.text), element('span', 'word-pos', pos ?? ''));
         if (lemma && lemma.toLowerCase() !== token.text.toLowerCase()) heading.append(element('span', 'word-lemma', `原形 ${lemma}`));
-        const vocabularyMeaning = analysis.vocabulary?.find(item => item.ranges.some(range => selected?.wordIndex !== null && selected?.wordIndex !== undefined && selected.wordIndex >= range.tokenStart && selected.wordIndex < range.tokenEnd))?.meaning;
-        const contextMeaning = 'contextMeaning' in token && typeof token.contextMeaning === 'string' ? token.contextMeaning : vocabularyMeaning;
-        if (contextMeaning) {
-          wordDetail.append(heading, element('p', 'word-meaning', contextMeaning));
-          wordDetail.hidden = false;
-          paneTitle.hidden = true;
-        }
+        wordMeaning = ('contextMeaning' in token && token.contextMeaning?.trim()) ||
+          analysis.vocabulary?.find(item => item.kind === 'word' && item.ranges.some(range =>
+            token.index >= range.tokenStart && token.index < range.tokenEnd
+          ))?.meaning;
+        wordDetail.append(heading);
+        wordDetail.hidden = false;
+        paneTitle.hidden = true;
       }
     }
     const tabs = element('div', 'analysis-tabs');
@@ -786,9 +792,21 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       tabs.append(button);
     }
     body.setAttribute('aria-labelledby', `analysis-tab-${activeTab}`);
-    function appendVocabulary(items: NonNullable<AnalysisResult['vocabulary']>) {
+    if (activeTab === 'word') {
+      body.append(element('p', 'word-meaning', wordMeaning || '暂无单词释义'));
+    } else if (activeTab === 'translation') {
+      body.append(element('p', 'sentence-translation', analysis.translation));
+    } else if (activeTab === 'pattern' && isFullAnalysis(analysis)) {
+      body.append(element('p', 'sentence-pattern', analysis.pattern));
+      const points = element('ul', 'analysis-key-points');
+      for (const point of analysis.keyPoints ?? []) points.append(element('li', '', point));
+      body.append(points);
+    } else if (activeTab === 'vocabulary') {
+      if (!analysis.vocabulary?.length) {
+        body.append(element('p', 'analysis-empty', analysis.vocabulary ? '暂无重点词汇' : '重新生成以补充重点单词和词组'));
+      } else {
         const list = element('div', 'vocabulary-list');
-        for (const item of items) {
+        for (const item of analysis.vocabulary) {
           const row = element('button', 'vocabulary-item');
           row.type = 'button';
           row.dataset.kind = item.kind;
@@ -799,25 +817,6 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
           list.append(row);
         }
         body.append(list);
-    }
-    if (activeTab === 'translation') {
-      body.append(element('p', 'sentence-translation', analysis.translation));
-      const phrases = analysis.vocabulary?.filter(item => item.kind === 'phrase');
-      if (phrases?.length) {
-        body.append(element('h4', 'phrase-heading', '词组与搭配'));
-        appendVocabulary(phrases);
-      }
-    }
-    else if (activeTab === 'pattern' && isFullAnalysis(analysis)) {
-      body.append(element('p', 'sentence-pattern', analysis.pattern));
-      const points = element('ul', 'analysis-key-points');
-      for (const point of analysis.keyPoints ?? []) points.append(element('li', '', point));
-      body.append(points);
-    } else if (activeTab === 'vocabulary') {
-      if (!analysis.vocabulary?.length) {
-        body.append(element('p', 'analysis-empty', analysis.vocabulary ? '暂无重点词汇' : '重新生成以补充重点单词和词组'));
-      } else {
-        appendVocabulary(analysis.vocabulary);
       }
     } else if (!newsMode && isFullAnalysis(analysis)) {
       body.append(element('p', 'grammar-summary', [analysis.grammar.sentenceType, analysis.grammar.tense, analysis.grammar.voice].filter(Boolean).join(' · ')));
@@ -834,7 +833,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     }
     paneBody.append(tabs, body);
     const prior = adjacentSentence(-1);
-    if (prior) {
+    if (prior && activeTab !== 'word') {
       const translation = completed.get(cacheKey(prior.sentence))?.translation;
       const previous = element('button', 'prior-translation');
       previous.type = 'button';
