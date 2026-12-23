@@ -294,15 +294,6 @@ document.getElementById('difficultyFilter').addEventListener('change', (e) => {
   icons();
 });
 
-document
-  .getElementById('toggleBilingualBtn')
-  .addEventListener('click', function () {
-    state.bilingual = !state.bilingual;
-    this.textContent = state.bilingual ? '双语对照' : '纯英阅读';
-    this.setAttribute('aria-pressed', String(state.bilingual));
-    document.body.classList.toggle('english-only', !state.bilingual);
-  });
-
 const el = (id) => document.getElementById(id);
 const api = el('news-library').dataset.apiBase;
 const progress = createReadingProgressStore(api, 'news');

@@ -319,9 +319,10 @@ body.reader-page .editorial-header {
 .analysis-tabs {
   flex-wrap: wrap;
 }
-#toggleBilingualBtn[aria-pressed='true'] {
-  background: var(--accent-pale);
-  color: var(--accent);
+.news-reader .word-meaning + .sentence-translation {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 #content .analysis-actions {
   display: flex;
@@ -380,7 +381,7 @@ html.reading-fullscreen #content .reader-topline {
 }
 html.reading-fullscreen
   .reader-topline
-  :is(.text-link, #toggleBilingualBtn, [data-reader-mode]) {
+  :is(.text-link, [data-reader-mode]) {
   display: none;
 }
 html.reading-fullscreen #content .reader-section {

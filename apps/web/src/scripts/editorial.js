@@ -45,7 +45,6 @@ export const state = {
   fontPref: 'M', // S | M | L
   bgPref: 'light', // light | paper
   activeArticleId: null,
-  bilingual: true,
 };
 const key = 'cet-reading:editorial';
 function changed() {

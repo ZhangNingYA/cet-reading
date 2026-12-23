@@ -100,7 +100,9 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
   const sentenceTabs: [AnalysisTab, string][] = newsMode
     ? [['translation', '翻译'], ['vocabulary', '词组/词汇']]
     : [['translation', '翻译'], ['structure', '结构'], ['pattern', '句型'], ['vocabulary', '词组/词汇']];
-  const wordTabs: [AnalysisTab, string][] = [['word', '词义'], ...sentenceTabs];
+  const wordTabs: [AnalysisTab, string][] = newsMode
+    ? [['word', '词义与翻译'], ['vocabulary', '词组/词汇']]
+    : [['word', '词义'], ...sentenceTabs];
   let analysisTabs = sentenceTabs;
   const { navigation, selectSection } = createSectionNavigation(paper.sections, showSection, '精读章节', paper.exam_level);
   const layout = element('div', 'intensive-layout');
@@ -354,6 +356,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
   }
 
   function updateTranslations() {
+    if (newsMode) return;
     for (const row of documentColumn.querySelectorAll<HTMLElement>('[data-translation]')) {
       const translations = activeSentences.filter(item => String(item.paragraphIndex) === row.dataset.translation)
         .map(item => completed.get(cacheKey(item))?.translation);
@@ -596,7 +599,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     options.onPositionChange?.(sentence.sectionId, sentence.id);
     analysisTabs = wordIndex === null ? sentenceTabs : wordTabs;
     if (!regenerate && wordIndex !== null) activeTab = 'word';
-    if (wordIndex === null && activeTab === 'word') activeTab = 'translation';
+    if (wordIndex === null && (newsMode || activeTab === 'word')) activeTab = 'translation';
     selected = { sentence, element: source, wordIndex };
     lastSelection = selected;
     panelOpen = true;
@@ -794,6 +797,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     body.setAttribute('aria-labelledby', `analysis-tab-${activeTab}`);
     if (activeTab === 'word') {
       body.append(element('p', 'word-meaning', wordMeaning || '暂无单词释义'));
+      if (newsMode) body.append(element('p', 'sentence-translation', analysis.translation));
     } else if (activeTab === 'translation') {
       body.append(element('p', 'sentence-translation', analysis.translation));
     } else if (activeTab === 'pattern' && isFullAnalysis(analysis)) {
@@ -833,7 +837,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     }
     paneBody.append(tabs, body);
     const prior = adjacentSentence(-1);
-    if (prior && activeTab !== 'word') {
+    if (!newsMode && prior && activeTab !== 'word') {
       const translation = completed.get(cacheKey(prior.sentence))?.translation;
       const previous = element('button', 'prior-translation');
       previous.type = 'button';
@@ -953,9 +957,12 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
           const label = original?.match(/^\[([A-Z])\]/)?.[1];
           if (label) paragraph.append(element('span', 'paragraph-label', `${label} `));
         }
-        const translation = element('p', 'paragraph-translation');
-        translation.dataset.translation = String(paragraphIndex);
-        block.append(paragraph, translation);
+        block.append(paragraph);
+        if (!newsMode) {
+          const translation = element('p', 'paragraph-translation');
+          translation.dataset.translation = String(paragraphIndex);
+          block.append(translation);
+        }
       } else paragraph.append(document.createTextNode(' '));
       paragraph.append(renderSentence(sentence, underlined.map(range => ({ start: range.start - paragraphOffset, end: range.end - paragraphOffset }))));
       paragraphOffset += sentence.source.length + 1;
