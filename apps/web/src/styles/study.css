@@ -273,8 +273,7 @@ body.reader-page .editorial-header {
   font: 400 var(--text-body)/1.9 var(--sans);
   color: var(--muted);
 }
-.news-end,
-.prior-translation {
+.news-end {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -284,19 +283,6 @@ body.reader-page .editorial-header {
   margin-top: 20px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
-}
-.prior-translation {
-  width: 100%;
-  align-items: baseline;
-  text-align: left;
-  justify-content: flex-start;
-}
-.prior-translation strong {
-  white-space: nowrap;
-  color: var(--accent);
-}
-.prior-translation:hover {
-  color: var(--accent);
 }
 .analysis-tabs {
   flex-wrap: wrap;
@@ -346,11 +332,6 @@ body.reader-page .editorial-header {
 #paper-bilingual[aria-pressed='true'] {
   background: var(--accent-pale);
 }
-#content .prior-translation {
-  margin: 12px 0 0;
-  padding: 10px 0 0;
-}
-
 html.reading-fullscreen #content .reader-topline {
   display: flex;
   justify-content: flex-end;

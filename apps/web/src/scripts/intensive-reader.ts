@@ -127,10 +127,6 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       void selectSentence(selected.sentence, selected.element, selected.wordIndex, true);
     }
   });
-  const prev = element('button', 'analysis-next', '上一句');
-  prev.type = 'button';
-  prev.setAttribute('aria-keyshortcuts', 'ArrowUp');
-  prev.addEventListener('click', () => moveSentence(-1, true));
   const next = element('button', 'analysis-next', '下一句');
   next.type = 'button';
   next.title = '下一句（↓ 键）';
@@ -176,7 +172,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     updateProgress();
   };
   askAi.addEventListener('click', () => { if (selected) openSentenceChat(selected.sentence); });
-  actions.append(prev, next, askAi);
+  actions.append(next, askAi);
   paneHeader.append(context, actions);
   const notice = element('p', 'analysis-feedback');
   notice.setAttribute('role', 'status');
@@ -237,15 +233,12 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     preservePanePosition(() => {
       void selectSentence(adjacent.sentence, adjacent.element, null, false, true);
     });
-    const trigger = direction === 1 ? next : prev;
-    if (focusNext) (trigger.disabled ? adjacent.element : trigger).focus({ preventScroll: true });
+    if (focusNext) (next.disabled ? adjacent.element : next).focus({ preventScroll: true });
   }
   function updateActions() {
     const sentence = selected?.sentence;
     const request = sentence ? requests.get(cacheKey(sentence)) : undefined;
     next.hidden = !sentence || questionTextReferences.has(sentence.id);
-    prev.hidden = next.hidden;
-    prev.disabled = !adjacentSentence(-1);
     next.disabled = !adjacentSentence(1);
     next.textContent = next.disabled ? '已到末句' : '下一句';
     regenerate.hidden = !sentence || !completed.has(cacheKey(sentence));
@@ -837,16 +830,6 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       body.append(structure);
     }
     paneBody.append(tabs, body);
-    const prior = adjacentSentence(-1);
-    if (!newsMode && prior && activeTab !== 'word') {
-      const translation = completed.get(cacheKey(prior.sentence))?.translation;
-      const previous = element('button', 'prior-translation');
-      previous.type = 'button';
-      previous.append(element('strong', '', '上一句'), element('span', '', translation || '查看上一句解析 →'));
-      previous.addEventListener('click', () => moveSentence(-1, true));
-      if (activeTab === 'translation') body.firstElementChild?.after(previous);
-      else paneBody.append(previous);
-    }
     updateProgress();
     revealInlineAnalysis();
   }
