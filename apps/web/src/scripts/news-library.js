@@ -510,8 +510,11 @@ async function openReader(id) {
   try {
     const path = '/api/news/' + encodeURIComponent(id);
     const raw = await request(path);
-    const sentences = raw.sentences.filter((s) => s.id !== id + '-title');
-    sentences.forEach((s, i) => (s.number = i + 1));
+    const sentences = raw.sentences.map((sentence, index) => ({
+      ...sentence,
+      number: index + 1,
+      label: '第 ' + (index + 1) + ' 句',
+    }));
     const saved = done.has(id) ? null : positions.get(id);
     current = articles.find((a) => a.id === id) || adapt(raw);
     current.totalSentences = sentences.length;
@@ -531,18 +534,12 @@ async function openReader(id) {
     el('toggleCompleteBtn').hidden = false;
     const content = el('readerContent');
     mountIntensive(
-      {
-        ...raw,
-        sentences,
-        sections: raw.sections.map((section) => ({
-          ...section,
-          paragraphs: section.paragraphs.slice(1),
-        })),
-      },
+      { ...raw, sentences },
       api,
       content,
       {
         analysisPath: path + '/analyses',
+        newsHeader: el('readerTitle').closest('.reader-heading'),
         hideNavigation: true,
         initialSectionId: saved?.sectionId,
         initialSentenceId: saved?.sentenceId,

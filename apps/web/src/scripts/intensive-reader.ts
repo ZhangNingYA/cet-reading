@@ -66,6 +66,7 @@ function waitingDots() {
 
 export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLElement, options: {
   analysisPath?: string;
+  newsHeader?: HTMLElement;
   hideNavigation?: boolean;
   initialSectionId?: string;
   initialSentenceId?: string;
@@ -327,7 +328,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       if (continuation.hasChildNodes()) pane.after(continuation);
       splitParagraph = { original: paragraph, continuation: continuation.hasChildNodes() ? continuation : null };
     } else {
-      const anchor = paragraph ?? source.closest('.intensive-question-line, .intensive-question-option') ?? source;
+      const anchor = paragraph ?? source.closest('.reader-heading, .intensive-question-line, .intensive-question-option') ?? source;
       anchor.after(pane);
     }
     pane.hidden = false;
@@ -686,7 +687,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     source.tabIndex = 0;
     renderedSentences.set(sentence.id, { sentence, element: source, wordIndex: null });
     source.setAttribute('role', 'group');
-    source.setAttribute('aria-label', `第 ${sentence.sentenceIndex + 1} 句，按回车查看精读，按空格展开或收起`);
+    source.setAttribute('aria-label', `${sentence.label ?? `第 ${sentence.sentenceIndex + 1} 句`}，按回车查看精读，按空格展开或收起`);
     source.setAttribute('aria-keyshortcuts', 'Enter Space');
     let offset = 0;
     let unit: HTMLSpanElement | null = null;
@@ -926,6 +927,9 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     }
     const sentences = paper.sentences.filter(sentence => sentence.sectionId === section.id);
     activeSentences = sentences;
+    const header = options.newsHeader;
+    const title = header?.querySelector('h1');
+    if (header) block.append(header);
     if (section.kind === 'cloze' && paper.content_kind === 'imported') block.append(element('p', 'passage-note', '空格按参考答案补全'));
     if (['reading', 'matching'].includes(section.kind) && section.instructions) {
       const instructions = element('details', 'reading-instructions');
@@ -941,6 +945,10 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     let underlined: { start: number; end: number }[] = [];
     let paragraph = element('p', 'passage-paragraph');
     for (const sentence of sentences) {
+      if (title && sentence.id === `${paper.id}-title`) {
+        title.replaceChildren(renderSentence(sentence));
+        continue;
+      }
       if (sentence.paragraphIndex !== paragraphIndex) {
         paragraphIndex = sentence.paragraphIndex;
         paragraphOffset = 0;
@@ -998,7 +1006,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       scrollFrame = 0;
       let total = 0;
       let visible = 0;
-      for (const paragraph of documentColumn.querySelectorAll<HTMLElement>('.passage-paragraph, .passage-section > .section-image')) {
+      for (const paragraph of documentColumn.querySelectorAll<HTMLElement>('.reader-heading h1, .passage-paragraph, .passage-section > .section-image')) {
         const bounds = paragraph.getBoundingClientRect();
         total += bounds.height;
         visible += Math.min(bounds.height, Math.max(0, window.innerHeight - bounds.top));
