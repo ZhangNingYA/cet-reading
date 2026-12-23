@@ -14,7 +14,7 @@
 .study-entry-stat,
 .block-heading span,
 .update-row small {
-  color: #6b7280;
+  color: var(--muted);
   font:
     400 13px/1.6 Inter,
     'Noto Sans SC',
@@ -50,21 +50,19 @@
   gap: 10px;
   border-radius: 16px;
   padding: 22px;
-  border: 1px solid transparent;
-  background:
-    linear-gradient(135deg, #fff, #fbfcfb 58%, #f2f7f4) padding-box,
-    linear-gradient(135deg, #0d6e521f, #d7e0dbaf, #0d6e5224) border-box;
+  background: var(--paper);
+  border: 1px solid var(--line);
 }
 .section-entry:hover,
 .update-row:hover {
-  border-color: #b9d4c9;
+  border-color: var(--panel-line);
   box-shadow: 0 10px 26px -10px #0d6e521e;
 }
 .study-entry-action,
 .block-heading a,
 .study-entry-top span,
 .update-row small {
-  color: #0d6e52;
+  color: var(--accent);
   font-size: 13px;
 }
 .update-row span {

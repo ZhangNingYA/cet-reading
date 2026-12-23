@@ -47,17 +47,25 @@ export const state = {
   activeArticleId: null,
 };
 const key = 'cet-reading:editorial';
-function changed() {
+function applyPreferences() {
   const { showSummary, fontPref, bgPref } = state;
-  try {
-    localStorage.setItem(
-      key,
-      JSON.stringify({ showSummary, fontPref, bgPref }),
-    );
-  } catch {}
-  document.body.classList.toggle('theme-paper', bgPref === 'paper');
+  document.documentElement.classList.toggle('theme-paper', bgPref === 'paper');
   document.body.dataset.size = fontPref;
   document.body.classList.toggle('hide-summary', !showSummary);
+  document.getElementById('toggleSummaryBtn').setAttribute('aria-checked', String(showSummary));
+  document.getElementById('toggleSummaryThumb').style.transform =
+    showSummary ? 'translateX(18px)' : 'translateX(2px)';
+  document.querySelectorAll('.font-pref-btn, .bg-pref-btn').forEach((button) => {
+    const selected = button.dataset.font === fontPref || button.dataset.bg === bgPref;
+    button.setAttribute('aria-pressed', String(selected));
+  });
+}
+function changed() {
+  applyPreferences();
+  const { showSummary, fontPref, bgPref } = state;
+  try {
+    localStorage.setItem(key, JSON.stringify({ showSummary, fontPref, bgPref }));
+  } catch {}
   document.dispatchEvent(new Event('preferences'));
 }
 // Settings dropdown
@@ -92,46 +100,15 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// Toggle Chinese summary
-document
-  .getElementById('toggleSummaryBtn')
-  .addEventListener('click', function () {
-    state.showSummary = !state.showSummary;
-    this.setAttribute('aria-checked', state.showSummary);
-    this.className = state.showSummary
-      ? 'relative inline-flex h-5 w-9 items-center rounded-full bg-forest transition-colors'
-      : 'relative inline-flex h-5 w-9 items-center rounded-full bg-gray-200 transition-colors';
-    document.getElementById('toggleSummaryThumb').style.transform =
-      state.showSummary ? 'translateX(18px)' : 'translateX(2px)';
-    changed();
-  });
-
-// Font size preferences
-document.querySelectorAll('.font-pref-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    state.fontPref = btn.dataset.font;
-    document.querySelectorAll('.font-pref-btn').forEach((b) => {
-      b.className =
-        b === btn
-          ? 'font-pref-btn py-1 rounded-md bg-white text-forest shadow-sm transition-colors'
-          : 'font-pref-btn py-1 rounded-md text-gray-600 hover:text-gray-900 transition-colors';
-    });
-    changed();
-  });
+document.getElementById('toggleSummaryBtn').addEventListener('click', () => {
+  state.showSummary = !state.showSummary;
+  changed();
 });
-
-// Page background mode
-document.querySelectorAll('.bg-pref-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    state.bgPref = btn.dataset.bg;
+document.querySelectorAll('.font-pref-btn, .bg-pref-btn').forEach((button) => {
+  button.addEventListener('click', () => {
+    if (button.dataset.font) state.fontPref = button.dataset.font;
+    if (button.dataset.bg) state.bgPref = button.dataset.bg;
     changed();
-
-    document.querySelectorAll('.bg-pref-btn').forEach((b) => {
-      b.className =
-        b === btn
-          ? 'bg-pref-btn py-1.5 rounded-md bg-white text-forest shadow-sm transition-colors'
-          : 'bg-pref-btn py-1.5 rounded-md text-gray-600 hover:text-gray-900 transition-colors';
-    });
   });
 });
 
@@ -149,13 +126,11 @@ document.addEventListener('keydown', (e) => {
 });
 try {
   const pref = JSON.parse(localStorage.getItem(key) || '{}');
-  if (pref.showSummary === false)
-    document.getElementById('toggleSummaryBtn').click();
-  if (['S', 'L'].includes(pref.fontPref))
-    document.querySelector('[data-font="' + pref.fontPref + '"]').click();
-  if (pref.bgPref === 'paper')
-    document.querySelector('[data-bg="paper"]').click();
+  if (pref.showSummary === false) state.showSummary = false;
+  if (['S', 'L'].includes(pref.fontPref)) state.fontPref = pref.fontPref;
+  if (pref.bgPref === 'paper') state.bgPref = 'paper';
 } catch {}
+applyPreferences();
 icons();
 
 // Lists restored from the back/forward cache may predate a reading session.

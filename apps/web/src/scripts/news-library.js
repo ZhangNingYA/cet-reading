@@ -2,14 +2,6 @@ import { icons, state } from './editorial.js';
 import { createReadingProgressStore } from './reading-progress';
 import { createReadingCompletionStore } from './reading-completion';
 import { mountIntensive } from './intensive-reader';
-// Difficulty badge colors
-const difficultyStyles = {
-  考研: 'bg-purple-50 text-purple-700 border-purple-200/70',
-  进阶: 'bg-amber-50 text-amber-700 border-amber-200/70',
-  六级: 'bg-blue-50 text-blue-700 border-blue-200/70',
-  四级: 'bg-emerald-50 text-emerald-700 border-emerald-200/70',
-};
-
 function renderFilterCounts() {
   const counts = {
     all: articles.length,
@@ -23,14 +15,14 @@ function renderFilterCounts() {
     btn.querySelector('.tab-count').textContent = counts[s];
     if (s === state.statusFilter) {
       btn.className =
-        'status-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-sage-tint text-forest flex items-center gap-1.5 transition-colors whitespace-nowrap';
+        'status-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-tint text-accent flex items-center gap-1.5 transition-colors whitespace-nowrap';
       btn.querySelector('.tab-count').className =
-        'tab-count px-1.5 py-0.2 rounded-full bg-white text-forest text-[11px] font-semibold';
+        'tab-count px-1.5 py-0.2 rounded-full bg-paper text-accent text-[11px] font-semibold';
     } else {
       btn.className =
-        'status-tab px-3 py-1.5 rounded-lg text-xs font-medium text-gray-600 hover:text-gray-900 flex items-center gap-1.5 transition-colors whitespace-nowrap';
+        'status-tab px-3 py-1.5 rounded-lg text-xs font-medium text-muted hover:text-ink flex items-center gap-1.5 transition-colors whitespace-nowrap';
       btn.querySelector('.tab-count').className =
-        'tab-count px-1.5 py-0.2 rounded-full bg-gray-100 text-gray-600 text-[11px] font-semibold';
+        'tab-count px-1.5 py-0.2 rounded-full bg-paper-warm text-muted text-[11px] font-semibold';
     }
   });
 }
@@ -62,10 +54,10 @@ function renderFeed() {
   const container = document.getElementById('feedContainer');
   if (filtered.length === 0) {
     container.innerHTML = `
-          <div class="rounded-2xl bg-white border border-dashed border-gray-300 p-10 text-center">
+          <div class="rounded-2xl bg-paper border border-dashed border-gray-300 p-10 text-center">
             <i data-lucide="search-x" class="w-8 h-8 text-gray-300 mx-auto mb-2"></i>
-            <p class="text-sm font-medium text-gray-600">没有找到符合条件的文章</p>
-            <p class="text-xs text-gray-400 mt-1">试试切换筛选条件或清空搜索关键词</p>
+            <p class="text-sm font-medium text-muted">没有找到符合条件的文章</p>
+            <p class="text-xs text-quiet mt-1">试试切换筛选条件或清空搜索关键词</p>
           </div>
         `;
     return;
@@ -89,8 +81,8 @@ function renderFeed() {
       return `
           <div class="space-y-4">
             <div class="flex items-center gap-3 pt-1">
-              <h3 class="text-sm font-bold text-[#1A2421] font-mono tracking-tight">${date}</h3>
-              ${isToday ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gradient-to-r from-sage-tint to-white text-forest border border-sage-border/70">今日</span>' : ''}
+              <h3 class="text-sm font-bold text-ink font-mono tracking-tight">${date}</h3>
+              ${isToday ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-tint text-accent border border-panel">今日</span>' : ''}
               <div class="h-px flex-1 divider-fade-right"></div>
               <svg class="w-3.5 h-3.5 text-forest/40 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path d="M8 1L10.2 5.8L15 8L10.2 10.2L8 15L5.8 10.2L1 8L5.8 5.8L8 1Z" stroke="currentColor" stroke-width="1"/>
@@ -99,7 +91,7 @@ function renderFeed() {
             </div>
             <div class="relative space-y-4">
               <!-- Vertical Connecting Line -->
-              <div class="hidden sm:block absolute left-[69px] top-5 bottom-5 w-px bg-hairline/90"></div>
+              <div class="hidden sm:block absolute left-[69px] top-5 bottom-5 w-px bg-hairline"></div>
               ${cardsHtml}
 
             </div>
@@ -158,23 +150,20 @@ function getCardBackgroundPlate(a, index) {
 }
 
 function buildArticleCardHtml(a, index = 0) {
-  const diffClass = Object.hasOwn(difficultyStyles, a.difficulty)
-    ? difficultyStyles[a.difficulty]
-    : 'bg-gray-100 text-gray-700';
   const isCompleted = a.status === 'completed';
   const isReading = a.status === 'reading';
 
   const statusBadge = isCompleted
-    ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#E4F2EC] to-[#F4FAF7] border border-sage-border text-[11px] font-medium text-forest"><i data-lucide="check" class="w-3 h-3"></i> 已完成</span>`
+    ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#E4F2EC] to-[#F4FAF7] border border-sage-border text-[11px] font-medium text-accent"><i data-lucide="check" class="w-3 h-3"></i> 已完成</span>`
     : isReading
       ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#FDF1D6] to-[#FFFBF2] border border-amber-200/90 text-[11px] font-medium text-amber-700"><i data-lucide="book-open" class="w-3 h-3"></i> 进行中</span>`
-      : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-gray-50 to-white border border-gray-200/90 text-[11px] font-medium text-gray-500">未开始</span>`;
+      : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-gray-50 to-white border border-gray-200/90 text-[11px] font-medium text-quiet">未开始</span>`;
 
   const timelineNode = isCompleted
-    ? `<span class="mt-[18px] z-10 w-5 h-5 rounded-full bg-sage-tint border border-forest/35 flex items-center justify-center text-forest"><i data-lucide="check" class="w-3 h-3"></i></span>`
+    ? `<span class="mt-[18px] z-10 w-5 h-5 rounded-full bg-tint border border-forest/35 flex items-center justify-center text-accent"><i data-lucide="check" class="w-3 h-3"></i></span>`
     : isReading
       ? `<span class="mt-[18px] z-10 w-5 h-5 rounded-full bg-amber-50 border border-amber-300 flex items-center justify-center text-amber-700"><i data-lucide="book-open" class="w-2.5 h-2.5"></i></span>`
-      : `<span class="mt-[18px] z-10 w-5 h-5 rounded-full bg-white border border-gray-300 flex items-center justify-center text-gray-400"><i data-lucide="file-text" class="w-2.5 h-2.5"></i></span>`;
+      : `<span class="mt-[18px] z-10 w-5 h-5 rounded-full bg-paper border border-gray-300 flex items-center justify-center text-quiet"><i data-lucide="file-text" class="w-2.5 h-2.5"></i></span>`;
 
   const cardSurface = isCompleted
     ? 'card-surface-completed'
@@ -190,7 +179,7 @@ function buildArticleCardHtml(a, index = 0) {
             <div class="flex-1 h-1.5 bg-amber-100/90 rounded-full overflow-hidden">
               <div class="h-full bg-gradient-to-r from-[#0D6E52] to-[#249A76] rounded-full" style="width: ${a.progress}%"></div>
             </div>
-            <span class="text-[11px] font-medium text-gray-600">已读 ${a.progress}%</span>
+            <span class="text-[11px] font-medium text-muted">已读 ${a.progress}%</span>
           </div>
         `
     : '';
@@ -206,7 +195,7 @@ function buildArticleCardHtml(a, index = 0) {
         <div class="relative flex gap-3 sm:gap-5 group">
           <!-- Time Marker -->
           <div class="w-11 sm:w-12 shrink-0 text-right pt-4">
-            <span class="font-mono text-xs font-medium text-gray-500">${a.time}</span>
+            <span class="font-mono text-xs font-medium text-quiet">${a.time}</span>
           </div>
 
           <!-- Editorial Timeline Icon Node -->
@@ -221,20 +210,20 @@ function buildArticleCardHtml(a, index = 0) {
 
             <div class="relative z-10 flex flex-wrap items-center justify-between gap-2 mb-2.5">
               <div class="flex flex-wrap items-center gap-2 text-[11px]">
-                <span class="px-2 py-0.5 rounded-md border font-semibold ${diffClass}">${escapeHtml(a.difficulty)}</span>
-                <span class="px-2 py-0.5 rounded-md bg-white/75 border border-gray-200/70 text-gray-600 font-medium">${escapeHtml(a.mode)}</span>
-                <span class="text-gray-600 font-medium">${escapeHtml(a.source)}</span>
+                <span class="px-2 py-0.5 rounded-md border font-semibold bg-tint text-accent border-panel">${escapeHtml(a.difficulty)}</span>
+                <span class="px-2 py-0.5 rounded-md bg-paper border border-gray-200/70 text-muted font-medium">${escapeHtml(a.mode)}</span>
+                <span class="text-muted font-medium">${escapeHtml(a.source)}</span>
                 <span class="text-gray-300">·</span>
-                <span class="text-gray-400">${a.words} 词 · 约 ${a.minutes} 分钟</span>
+                <span class="text-quiet">${a.words} 词 · 约 ${a.minutes} 分钟</span>
               </div>
               <div class="shrink-0">${statusBadge}</div>
             </div>
 
-            <h3 class="relative z-10 font-serif ${titleSize} font-medium text-[#1A2421] leading-snug group-hover:text-forest transition-colors pr-8">
+            <h3 class="relative z-10 font-serif ${titleSize} font-medium text-ink leading-snug group-hover:text-accent transition-colors pr-8">
               ${escapeHtml(a.title)}
             </h3>
 
-            ${state.showSummary ? `<p class="relative z-10 text-xs sm:text-[13px] text-forest/85 mt-2 font-medium">${escapeHtml(a.cnSummary)}</p>` : ''}
+            ${state.showSummary ? `<p class="relative z-10 text-xs sm:text-[13px] text-accent mt-2 font-medium">${escapeHtml(a.cnSummary)}</p>` : ''}
 
             ${progressRow}
           </a>
@@ -246,14 +235,14 @@ function updateReaderCompleteBtn(art) {
   const hint = document.getElementById('readerStatusHint');
   if (art.status === 'completed') {
     btn.className =
-      'inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-sage-tint hover:bg-sage-border/70 text-forest text-sm font-medium transition-colors';
+      'inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-tint hover:bg-sage-border/70 text-accent text-sm font-medium transition-colors';
     btn.innerHTML = `<i data-lucide="rotate-ccw" class="w-4 h-4"></i><span>取消完成</span>`;
-    hint.innerHTML = `阅读状态：<span class="font-semibold text-forest">已完成 ✓</span>`;
+    hint.innerHTML = `阅读状态：<span class="font-semibold text-accent">已完成 ✓</span>`;
   } else {
     btn.className =
       'inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-forest hover:bg-forest-dark text-white text-sm font-medium shadow-sm transition-colors';
     btn.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>标记为已完成</span>`;
-    hint.innerHTML = `阅读状态：<span class="font-medium text-gray-700">${art.status === 'reading' ? '进行中' : '未开始'}</span>`;
+    hint.innerHTML = `阅读状态：<span class="font-medium text-muted">${art.status === 'reading' ? '进行中' : '未开始'}</span>`;
   }
   icons();
 }
@@ -526,9 +515,6 @@ async function openReader(id) {
     el('readerTitle').textContent = art.title;
     el('readerCnTitle').textContent = art.cnSummary;
     el('readerDifficulty').textContent = art.difficulty;
-    el('readerDifficulty').className =
-      'px-2.5 py-0.5 rounded-full font-medium border ' +
-      (difficultyStyles[art.difficulty] || '');
     el('readerModeTag').textContent = art.mode;
     document.title = art.title + ' · CET Reading';
     el('toggleCompleteBtn').hidden = false;
@@ -548,7 +534,7 @@ async function openReader(id) {
       },
     );
     const credit = document.createElement('p');
-    credit.className = 'text-xs font-sans text-gray-500';
+    credit.className = 'text-xs font-sans text-quiet';
     credit.append(raw.author || '');
     for (const [label, url] of [
       [raw.source_name, raw.source_url],

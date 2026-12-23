@@ -1,4 +1,4 @@
-/* One reading column; the site-wide palette is defined in site-appearance.css. */
+/* One reading column; the site-wide palette is defined in editorial.css. */
 :root:has(.intensive-layout.keeps-analysis-position) { overflow-anchor: none; }
 .reading-room {
   --reader-font-size: 1.25rem;
@@ -29,7 +29,7 @@ body.news-reader-wide .news-reader .reader-section, body.news-reader-wide .news-
 .reading-room .mode-switch button.active { background: var(--paper); color: var(--accent-deep); box-shadow: none; }
 .reading-fullscreen-button { min-height: 34px; padding: 6px 20px; color: var(--muted); border: 0; border-radius: 7px; background: transparent; font-size: var(--text-ui); line-height: 1.5; transition: background .15s, color .15s; white-space: nowrap; }
 .reading-fullscreen-button:hover { color: var(--ink); }
-.reading-fullscreen-button[aria-pressed='true'] { color: var(--accent-deep); background: white; box-shadow: 0 1px 5px #173d2a0d; font-weight: 550; }
+.reading-fullscreen-button[aria-pressed='true'] { color: var(--accent-deep); background: var(--paper); box-shadow: 0 1px 5px #173d2a0d; font-weight: 550; }
 .reading-fullscreen-button[hidden] { display: none; }
 html:fullscreen,
 html:fullscreen body,
@@ -92,7 +92,7 @@ html.reading-fullscreen .reading-progress { top: 0; }
 .reading-room .analysis-feedback { color: var(--muted); }
 .reading-room .analysis-tabs { justify-content: flex-start; gap: 6px; margin-bottom: 12px; border: 0; }
 .reading-room .analysis-tab { min-height: 38px; padding: 6px 15px; border: 0; border-radius: 6px; font-size: 13px; }
-.reading-room .analysis-tab[aria-selected='true'] { color: var(--ink); background: var(--accent-pale); box-shadow: none; }
+.reading-room .analysis-tab[aria-selected='true'] { color: var(--accent-deep); background: var(--accent-pale); box-shadow: none; }
 .reading-room .analysis-tab-content { color: var(--ink); font-size: 16px; line-height: 1.9; }
 .reading-room .word-detail { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .reading-room .word-heading { gap: 3px 8px; }

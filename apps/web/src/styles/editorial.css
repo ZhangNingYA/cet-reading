@@ -1,96 +1,117 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-body {
-  background-color: #f6f7f4;
-  background-image:
-    radial-gradient(
-      ellipse 80% 420px at 18% -60px,
-      rgba(13, 110, 82, 0.085),
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 70% 380px at 88% -40px,
-      rgba(217, 198, 158, 0.16),
-      transparent 68%
-    ),
-    radial-gradient(
-      ellipse 60% 320px at 50% 100%,
-      rgba(13, 110, 82, 0.04),
-      transparent 75%
-    );
-  background-attachment: fixed;
-  color: #1a2421;
-  font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
-  transition:
-    background-color 0.25s ease,
-    color 0.25s ease;
+:root {
+  color-scheme: light;
+  --canvas: #f3f6f3;
+  --paper: #fff;
+  --paper-warm: #f2f6f3;
+  --line: #dce5df;
+  --panel-line: #c8dacf;
+  --ink: #202e28;
+  --muted: #51635a;
+  --quiet: #607167;
+  --accent: #276550;
+  --accent-deep: #194d3c;
+  --accent-pale: #e0eee6;
+  --reader-highlight: #b9ddca;
+  --warning-ink: #964514;
+  background: var(--canvas);
+  color: var(--ink);
 }
-body.theme-paper {
-  background-color: #f3ede0;
-  background-image:
-    radial-gradient(
-      ellipse 80% 420px at 18% -60px,
-      rgba(13, 110, 82, 0.06),
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 70% 380px at 88% -40px,
-      rgba(186, 158, 110, 0.18),
-      transparent 68%
-    );
+:root.theme-paper {
+  --canvas: #f3eee2;
+  --paper: #fffbf0;
+  --paper-warm: #f5f1e4;
+  --line: #e1d9c6;
+  --panel-line: #d5cfb8;
+  --ink: #342f25;
+  --muted: #645e4f;
+  --quiet: #716957;
+  --accent: #506440;
+  --accent-deep: #384a2c;
+  --accent-pale: #e5e9d5;
+  --reader-highlight: #cbd8ad;
+}
+body {
+  --action: var(--accent);
+  --action-hover: var(--accent-deep);
+  --on-action: #fff;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+}
+::selection {
+  background: var(--reader-highlight);
+  color: var(--ink);
+}
+.editorial-header {
+  background: var(--canvas);
+  border-bottom: 1px solid var(--line);
+}
+.editorial-header .brand-accent {
+  color: var(--accent);
+}
+#settingsBtn,
+#settingsMenu {
+  color: var(--muted);
+  background: var(--paper);
+  border-color: var(--line);
+}
+#settingsBtn:hover,
+#settingsBtn[aria-expanded='true'] {
+  color: var(--accent-deep);
+  background: var(--accent-pale);
+  border-color: var(--panel-line);
+}
+#settingsMenu .border-b {
+  border-color: var(--line);
+}
+.preference-options {
+  background: var(--paper-warm);
+}
+.preference-options button:hover {
+  color: var(--ink);
+}
+.preference-options [aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--accent);
+  box-shadow: 0 1px 3px #231f1514;
+}
+#toggleSummaryBtn {
+  background: var(--panel-line);
+}
+#toggleSummaryBtn[aria-checked='true'] {
+  background: var(--accent);
 }
 /* Rich Hero editorial gradient & botanical plate */
 .hero-editorial {
-  background: linear-gradient(125deg, #ffffff 0%, #f3f9f6 48%, #e6f2ec 100%);
-  border: 1px solid rgba(13, 110, 82, 0.18);
+  background: linear-gradient(125deg, var(--paper), var(--paper-warm) 55%, var(--accent-pale));
+  border: 1px solid var(--panel-line);
   box-shadow:
     0 14px 34px -18px rgba(13, 110, 82, 0.18),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 .btn-forest-gradient {
-  background: linear-gradient(135deg, #0d6e52 0%, #128565 100%);
-  box-shadow: 0 6px 16px -6px rgba(13, 110, 82, 0.45);
+  background: var(--action);
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--action) 30%, transparent);
 }
 .btn-forest-gradient:hover {
-  background: linear-gradient(135deg, #09523d 0%, #0d6e52 100%);
+  background: var(--action-hover);
 }
-/* Card surfaces: multi-stop pastel/sage/ivory gradients with gradient borders (no solid accent stripe) */
-.card-surface-default {
-  background:
-    linear-gradient(135deg, #ffffff 0%, #fbfcfb 58%, #f2f7f4 100%) padding-box,
-    linear-gradient(
-        135deg,
-        rgba(13, 110, 82, 0.12),
-        rgba(215, 224, 219, 0.65),
-        rgba(13, 110, 82, 0.14)
-      )
-      border-box;
-  border: 1px solid transparent;
+.card-surface-default,
+.card-surface-reading,
+.card-surface-completed {
+  background: var(--paper);
+  border: 1px solid var(--line);
 }
 .card-surface-reading {
-  background:
-    linear-gradient(135deg, #fffdf8 0%, #fbf5e8 55%, #f4ece0 100%) padding-box,
-    linear-gradient(
-        135deg,
-        rgba(196, 146, 58, 0.28),
-        rgba(232, 213, 176, 0.7),
-        rgba(196, 146, 58, 0.22)
-      )
-      border-box;
-  border: 1px solid transparent;
+  background: linear-gradient(135deg, var(--paper), var(--paper-warm));
+  border-color: var(--panel-line);
 }
 .card-surface-completed {
-  background:
-    linear-gradient(135deg, #f4faf7 0%, #ebf5f0 55%, #f6f4ec 100%) padding-box,
-    linear-gradient(
-        135deg,
-        rgba(13, 110, 82, 0.28),
-        rgba(176, 210, 194, 0.75),
-        rgba(13, 110, 82, 0.2)
-      )
-      border-box;
-  border: 1px solid transparent;
+  background: linear-gradient(135deg, var(--paper), var(--accent-pale));
+  border-color: var(--panel-line);
 }
 /* Soft radial mask for decorative SVG background plates */
 .plate-mask {
@@ -196,7 +217,7 @@ body.theme-paper {
   box-shadow:
     0 10px 26px -10px rgba(13, 110, 82, 0.12),
     0 2px 6px -2px rgba(0, 0, 0, 0.04);
-  border-color: #b9d4c9;
+  border-color: var(--panel-line);
 }
 /* Reader slide-over */
 @keyframes slideInRight {
@@ -250,7 +271,7 @@ body.theme-paper {
   gap: 4px;
   font-size: 14px;
   font-weight: 500;
-  color: #4b5563;
+  color: var(--muted);
 }
 .editorial-nav a {
   padding: 6px 12px;
@@ -260,20 +281,20 @@ body.theme-paper {
 }
 .editorial-nav a:hover,
 #nav-toggle:hover {
-  background: #f3f4f6;
-  color: #111827;
+  background: var(--accent-pale);
+  color: var(--ink);
 }
 .editorial-nav [aria-current] {
   padding-inline: 14px;
-  background: #ebf4f0;
-  color: #0d6e52;
+  background: var(--accent-pale);
+  color: var(--accent);
   font-weight: 600;
 }
 #nav-toggle {
   display: none;
 }
 .editorial-header :focus-visible {
-  outline: 2px solid #0d6e52;
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 @media (max-width: 767px) {
@@ -282,10 +303,10 @@ body.theme-paper {
     place-items: center;
     width: 36px;
     height: 36px;
-    border: 1px solid #e4e8e5;
+    border: 1px solid var(--line);
     border-radius: 50%;
-    background: white;
-    color: #4b5563;
+    background: var(--paper);
+    color: var(--muted);
   }
   .editorial-nav {
     display: none;
@@ -293,9 +314,9 @@ body.theme-paper {
     top: calc(100% + 6px);
     right: 16px;
     left: 16px;
-    background: white;
+    background: var(--paper);
     padding: 10px;
-    border: 1px solid #e4e8e5;
+    border: 1px solid var(--line);
     border-radius: 16px;
     box-shadow: 0 14px 36px #0d39201a;
   }

@@ -15,8 +15,15 @@ export default {
   theme: {
     extend: {
       colors: {
-        paper: '#F7F8F6',
-        'paper-warm': '#FBF7EE',
+        canvas: 'var(--canvas)',
+        paper: 'var(--paper)',
+        ink: 'var(--ink)',
+        muted: 'var(--muted)',
+        quiet: 'var(--quiet)',
+        accent: 'var(--accent)',
+        tint: 'var(--accent-pale)',
+        panel: 'var(--panel-line)',
+        'paper-warm': 'var(--paper-warm)',
         forest: {
           DEFAULT: '#0D6E52',
           dark: '#09523D',
@@ -26,7 +33,7 @@ export default {
           tint: '#EBF4F0',
           border: '#CFE3DA',
         },
-        hairline: '#E4E8E5',
+        hairline: 'var(--line)',
       },
       fontFamily: {
         sans: ['Inter', 'Noto Sans SC', 'system-ui', 'sans-serif'],
