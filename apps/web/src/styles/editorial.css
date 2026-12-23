@@ -7,14 +7,14 @@
   --paper: #fff;
   --paper-warm: #f2f6f3;
   --line: #dce5df;
-  --panel-line: #c8dacf;
+  --panel-line: #cfe3da;
   --ink: #202e28;
   --muted: #51635a;
   --quiet: #607167;
-  --accent: #276550;
-  --accent-deep: #194d3c;
-  --accent-pale: #e0eee6;
-  --reader-highlight: #b9ddca;
+  --accent: #0d6e52;
+  --accent-deep: #09523d;
+  --accent-pale: #ebf4f0;
+  --reader-highlight: color-mix(in srgb, var(--accent) 22%, var(--accent-pale));
   --warning-ink: #964514;
   background: var(--canvas);
   color: var(--ink);
@@ -24,14 +24,9 @@
   --paper: #fffbf0;
   --paper-warm: #f5f1e4;
   --line: #e1d9c6;
-  --panel-line: #d5cfb8;
   --ink: #342f25;
   --muted: #645e4f;
   --quiet: #716957;
-  --accent: #506440;
-  --accent-deep: #384a2c;
-  --accent-pale: #e5e9d5;
-  --reader-highlight: #cbd8ad;
 }
 body {
   --action: var(--accent);
