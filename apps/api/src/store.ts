@@ -131,7 +131,7 @@ export async function listPapers(includeProgress = true) {
   return result.rows.map(paper => ({ ...paper, ...(progress.get(paper.id) ?? emptyQuestionProgress()) }));
 }
 
-async function getStoredPaper(id: string) {
+export async function getStoredPaper(id: string) {
   const result = await pool.query(
     `SELECT p.id, p.exam_level, p.year, p.month, p.set_no, p.variant, p.title, p.is_demo,
             p.content_state, p.content_kind, p.description, p.reference_paper_id, p.source_url,

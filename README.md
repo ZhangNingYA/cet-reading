@@ -100,6 +100,8 @@ npm run analyze-paper --workspace apps/worker -- --paper cet4-2023-12-3 --concur
 
 ## 服务
 
+[单句精读 API](docs/SENTENCE_API.md) 支持按新闻日期、四六级卷次和篇次取句，并提供上下句链接。
+
 - Web：Astro 静态前端，Docker 入口默认 `http://localhost:8081`；开发服务器默认 `http://localhost:4321`
 - API：Fastify，默认 `http://localhost:3000`
 - 数据库：PostgreSQL，默认 `localhost:5432`

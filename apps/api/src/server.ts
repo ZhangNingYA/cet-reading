@@ -5,6 +5,7 @@ import { listNews, getNews } from './news-store.js';
 import { registerApprovalRoutes } from './approval-routes.js';
 import { registerArticleChat } from './article-chat.js';
 import { registerSentenceChat } from './sentence-chat.js';
+import { registerSentenceApi } from './sentence-api.js';
 import { loadArticleChatContext } from './article-chat-store.js';
 import { getAdminPriority, listAdminSections, removeAdminPriority, setAdminPriority, InvalidPriorityTargetError } from './admin-priority.js';
 import {
@@ -63,6 +64,7 @@ await app.register(cors, {
 
 registerArticleChat(app, { config, loadContext: loadArticleChatContext });
 registerSentenceChat(app, { config });
+registerSentenceApi(app);
 registerApprovalRoutes(app);
 
 app.get('/healthz', async () => ({ status: 'ok' }));

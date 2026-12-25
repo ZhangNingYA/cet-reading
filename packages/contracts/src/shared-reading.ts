@@ -8,7 +8,7 @@ type PresentedPaper = {
 };
 type ReferencePaper = { id: string; title: string; variant: string; sections: SectionView[] };
 
-function readingContent(section: SectionView) {
+export function readingContent(section: SectionView) {
   return JSON.stringify({
     kind: section.kind,
     instructions: section.instructions,
