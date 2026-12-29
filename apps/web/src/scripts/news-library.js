@@ -495,7 +495,32 @@ el('toggleCompleteBtn').onclick = async () => {
   }
 };
 
+function setupNewsMode() {
+  const key = 'cet-reading:plain:news';
+  const buttons = document.querySelectorAll('#news-reader [data-reader-mode]');
+  // Keep the current sentence, analysis and scroll position mounted.
+  function apply(plain) {
+    document.body.classList.toggle('reader-text-mode', plain);
+    for (const button of buttons) {
+      const active = button.dataset.readerMode === (plain ? 'text' : 'intensive');
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+  }
+  let saved = false;
+  try { saved = localStorage.getItem(key) === 'true'; } catch {}
+  apply(saved);
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      const plain = button.dataset.readerMode === 'text';
+      apply(plain);
+      try { localStorage.setItem(key, String(plain)); } catch {}
+    });
+  }
+}
+
 async function openReader(id) {
+  setupNewsMode();
   try {
     const path = '/api/news/' + encodeURIComponent(id);
     const raw = await request(path);

@@ -115,7 +115,12 @@ const apiBase = import.meta.env.PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
   <section id="news-reader" class="reader-section news-reader" hidden>
     <div class="reader-topline">
       <a class="text-link" href="/news/">← 返回新闻</a>
-      <div class="reader-actions" data-reader-actions></div>
+      <div class="reader-actions" data-reader-actions>
+        <div class="mode-switch" role="group" aria-label="新闻阅读模式">
+          <button type="button" data-reader-mode="intensive" class="active" aria-pressed="true">精读</button>
+          <button type="button" data-reader-mode="text" aria-pressed="false">纯文字</button>
+        </div>
+      </div>
     </div>
     <article class="reader-panel">
       <header class="reader-heading">
