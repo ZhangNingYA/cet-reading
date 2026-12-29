@@ -159,15 +159,11 @@ html.reading-fullscreen .reading-progress { top: 0; }
   .reading-mode-dot { display: none; }
 }
 
-
-/* Plain reading keeps intensive-reader interactions with a low-color presentation. */
-.reader-text-mode .reader-section, .reader-text-mode .reader-topline, .reader-text-mode .analysis-pane, .reader-text-mode .reading-instructions .section-instructions, .reader-text-mode .question-solving-analysis { background: #fff; }
-.reader-text-mode .reader-section, .reader-text-mode .reader-section * { color: #222; }
-.reader-text-mode .reader-section button, .reader-text-mode .reader-section a { color: #222; }
-.reader-text-mode .reader-section .source-sentence:hover, .reader-text-mode .reader-section .source-sentence.is-selected, .reader-text-mode .reader-section .source-sentence.is-resume-point, .reader-text-mode .reader-section .source-word:hover, .reader-text-mode .reader-section .source-word.is-active-word, .reader-text-mode .reader-section .source-word.is-structure { background: #f1f1f1; }
-.reader-text-mode .reader-section .mode-switch button.active, .reader-text-mode .reader-section .study-section-link[aria-current='page'] { color: #111; background: #f1f1f1; }
-.reader-text-mode .reader-section .reading-progress { background: #ddd; color: #222; }
-.reader-text-mode .reader-section .reading-progress::-webkit-progress-value, .reader-text-mode .reader-section .reading-progress::-moz-progress-bar { background: #222; }
-
-.reading-room .passage-article-title { margin: 0 0 18px; color: var(--ink); font-family: var(--reader-body-font); font-size: clamp(1.45rem, 2.8vw, 2rem); font-weight: 600; line-height: 1.35; letter-spacing: -.02em; }
-.reader-text-mode .reader-section .passage-article-title { color: #222; }
+.reading-room .passage-article-title { margin: 0 0 16px; font: 600 1.5rem/1.4 var(--reader-body-font); }
+.reader-text-mode main { filter: grayscale(1); }
+.reader-text-mode .reader-section { --paper: var(--canvas); --accent-deep: var(--ink); }
+.reader-text-mode .source-sentence:is(:hover,.is-selected,.is-resume-point) { background: transparent; text-decoration: underline dotted; text-underline-offset: .22em; }
+.reader-text-mode .analysis-pane { border-inline: 0; border-radius: 0; padding-inline: 0; }
+@media (max-width: 390px) {
+  .reading-room .mode-switch button { padding-inline: 6px; }
+}

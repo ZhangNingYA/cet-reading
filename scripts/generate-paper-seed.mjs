@@ -29,6 +29,16 @@ for (const source of sources) {
         [quote(question.id), quote(section.id), questionIndex, quote(question.type), quote(question.prompt), json(question.options), quote(question.answer), quote(question.explanation), question.points],
         ['position', 'type', 'prompt', 'options_json', 'answer_text', 'explanation', 'points']));
     }
+    // Reserve the slot before the section without renumbering existing sentences.
+    const headline = section.kind === 'matching' && section.title.split('·').slice(1).join('·').trim();
+    if (headline && !/^Directions:/i.test(headline) && section.study_paragraphs.length &&
+        section.study_paragraphs[0].trim() !== headline) {
+      statements.push(insert('sentences',
+        ['id', 'paper_id', 'paragraph_index', 'sentence_index', 'source_text', 'section_id'],
+        [quote(section.id + '-title'), quote(paper.id), sectionIndex * 100 - 1, 0, quote(headline), quote(section.id)],
+        ['paragraph_index', 'sentence_index', 'source_text', 'section_id']));
+      sentenceCount += 1;
+    }
     for (const [paragraphIndex, paragraph] of section.study_paragraphs.entries()) {
       const sentences = studySentenceRecords(paragraph);
       for (const { sentenceIndex, source, idSentenceIndex } of sentences) {

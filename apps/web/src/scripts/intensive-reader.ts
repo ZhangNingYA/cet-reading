@@ -322,7 +322,7 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       if (continuation.hasChildNodes()) pane.after(continuation);
       splitParagraph = { original: paragraph, continuation: continuation.hasChildNodes() ? continuation : null };
     } else {
-      const anchor = paragraph ?? source.closest('.reader-heading, .intensive-question-line, .intensive-question-option') ?? source;
+      const anchor = paragraph ?? source.closest('.passage-article-title, .reader-heading, .intensive-question-line, .intensive-question-option') ?? source;
       anchor.after(pane);
     }
     pane.hidden = false;
@@ -901,9 +901,9 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     progress.value = 0;
     const block = element('section', 'passage-section');
     block.dataset.sectionKind = section.kind;
+    const headline = paper.sentences.find(item => item.sectionId === section.id && item.id === section.id + '-title');
     if (!options.hideNavigation) {
-      block.append(element('h3', 'passage-title', section.title));
-      if (isInitialSection && paper.title.trim() && !newsMode) block.append(element('h2', 'passage-article-title', paper.title));
+      block.append(element('h3', 'passage-title', headline ? section.title.split('·')[0].trim() : section.title));
     }
     layout.classList.toggle('has-shared-section', Boolean(section.reference));
     if (section.reference) {
@@ -932,6 +932,15 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     let underlined: { start: number; end: number }[] = [];
     let paragraph = element('p', 'passage-paragraph');
     for (const sentence of sentences) {
+      if (sentence === headline) {
+        const heading = element('h2', 'passage-article-title');
+        heading.lang = 'en';
+        heading.append(renderSentence({ ...sentence, label: '文章标题' }));
+        const translation = element('p', 'paragraph-translation');
+        translation.dataset.translation = String(sentence.paragraphIndex);
+        block.append(heading, translation);
+        continue;
+      }
       if (title && sentence.id === `${paper.id}-title`) {
         title.replaceChildren(renderSentence(sentence));
         continue;
