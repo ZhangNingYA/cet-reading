@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { readFileSync } from 'node:fs';
-import { readPaperSources, studySentenceRecords } from './lib/paper-sources.mjs';
+import { readPaperSources, studyHeadline, studySentenceRecords } from './lib/paper-sources.mjs';
 import { presentPaper } from '../packages/contracts/dist/shared-reading.js';
 
 const baseUrl = (process.env.DEPLOY_URL || 'http://localhost:8081').replace(/\/+$/, '');
@@ -125,8 +125,9 @@ await Promise.all(sources.map(async ({ file, paper: source }) => {
   const response = await fetchWithRetry(`/api/papers/${expected.id}`);
   const actual = await response.json();
   const sections = sectionViews(expected);
-  const sentences = expected.sections.flatMap((section, sectionIndex) =>
-    (section.study_paragraphs ?? []).flatMap((paragraph, paragraphIndex) =>
+  const sentences = expected.sections.flatMap((section, sectionIndex) => {
+    const headline = studyHeadline(section, sectionIndex);
+    const body = (section.study_paragraphs ?? []).flatMap((paragraph, paragraphIndex) =>
       studySentenceRecords(paragraph).map(({ source, sentenceIndex, idSentenceIndex }) => ({
         id: `${section.id}-sentence-${paragraphIndex + 1}-${idSentenceIndex + 1}`,
         paragraphIndex: sectionIndex * 100 + paragraphIndex,
@@ -134,8 +135,9 @@ await Promise.all(sources.map(async ({ file, paper: source }) => {
         source,
         sectionId: section.id,
       })),
-    ),
-  );
+    );
+    return headline ? [headline, ...body] : body;
+  });
   const original = sources.find(({ paper }) => paper.id === expected.reference_paper_id)?.paper;
   const presented = presentPaper({ ...expected, sections, sentences }, original ? { ...original, sections: sectionViews(original) } : null);
   if (!isDeepStrictEqual(actual.sections, presented.sections) || !isDeepStrictEqual(actual.sentences, presented.sentences)) {

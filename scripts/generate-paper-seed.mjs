@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ImportPaperSchema } from '@cet-reading/contracts';
-import { readPaperSources, studySentenceRecords } from './lib/paper-sources.mjs';
+import { readPaperSources, studyHeadline, studySentenceRecords } from './lib/paper-sources.mjs';
 
 const quote = (value) => value == null ? 'NULL' : `'${String(value).replaceAll("'", "''")}'`;
 const json = (value) => quote(JSON.stringify(value));
@@ -30,12 +30,11 @@ for (const source of sources) {
         ['position', 'type', 'prompt', 'options_json', 'answer_text', 'explanation', 'points']));
     }
     // Reserve the slot before the section without renumbering existing sentences.
-    const headline = section.kind === 'matching' && section.title.split('·').slice(1).join('·').trim();
-    if (headline && !/^Directions:/i.test(headline) && section.study_paragraphs.length &&
-        section.study_paragraphs[0].trim() !== headline) {
+    const headline = studyHeadline(section, sectionIndex);
+    if (headline) {
       statements.push(insert('sentences',
         ['id', 'paper_id', 'paragraph_index', 'sentence_index', 'source_text', 'section_id'],
-        [quote(section.id + '-title'), quote(paper.id), sectionIndex * 100 - 1, 0, quote(headline), quote(section.id)],
+        [quote(headline.id), quote(paper.id), headline.paragraphIndex, headline.sentenceIndex, quote(headline.source), quote(section.id)],
         ['paragraph_index', 'sentence_index', 'source_text', 'section_id']));
       sentenceCount += 1;
     }

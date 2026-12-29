@@ -118,3 +118,11 @@ function isNameAbbreviation(text, periodIndex) {
   const nextWord = text.slice(periodIndex + 1).match(/^\s+([A-Za-z]+)/u)?.[1];
   return Boolean(nextWord && !sentenceStarters.has(nextWord));
 }
+
+export function studyHeadline(section, sectionIndex) {
+  if (section.kind !== 'matching' || !section.study_paragraphs?.length) return null;
+  const source = section.title.split('·').slice(1).join('·').trim();
+  if (!source || /^Directions:/i.test(source) || section.study_paragraphs[0].trim() === source) return null;
+  return { id: section.id + '-title', sectionId: section.id, source,
+    paragraphIndex: sectionIndex * 100 - 1, sentenceIndex: 0 };
+}
