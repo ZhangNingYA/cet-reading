@@ -350,3 +350,77 @@ html.reading-fullscreen
 html.reading-fullscreen #content .reader-section {
   padding-top: 56px;
 }
+
+/* Alt+H keeps the interactive document mounted, without the surrounding UI. */
+html:has(body.reader-text-mode),
+html body.reader-text-mode,
+body.reader-text-mode #content {
+  background: #fff;
+  color: #111;
+  color-scheme: light;
+}
+.reader-text-mode > :is(.editorial-header, .skip-link, #toast),
+.reader-text-mode #content :is(.reader-topline, .reader-details, #readerCnTitle,
+  .reader-panel > .reader-heading, .reading-progress, .study-navigation,
+  .reading-instructions, .passage-note, .paragraph-translation,
+  .paper-pager, .news-end, #readerContent > p),
+.reader-text-mode #content .passage-section:has(.passage-paragraph) :is(.passage-title, .intensive-questions) {
+  display: none;
+}
+body.reader-text-mode #content {
+  padding: 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: none;
+}
+body.reader-text-mode #content .reader-section {
+  --ink: #111;
+  --canvas: #fff;
+  --paper: #fff;
+  --paper-warm: #f6f6f6;
+  --accent-pale: #eee;
+  --reader-highlight: #ddd;
+  --muted: #444;
+  --reader-body-font: Georgia, 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
+  width: min(760px, calc(100% - 40px));
+  padding: 44px 0 72px;
+  margin: auto;
+}
+.reader-text-mode #content :is(.reader-panel, .reader-heading, .intensive-layout, .reading-document, .passage-section) {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+}
+.reader-text-mode #content :is(.passage-paragraph, .passage-article-title, #readerTitle) {
+  color: #111;
+  font: 19px/1.98 var(--reader-body-font);
+  letter-spacing: normal;
+  margin: 0 0 .7em;
+}
+.reader-text-mode #content :is(.passage-article-title, #readerTitle) {
+  font-size: 20.52px;
+  font-weight: 700;
+  margin-bottom: .32em;
+}
+.reader-text-mode #content .source-sentence,
+.reader-text-mode #content .source-word {
+  color: inherit;
+  background: transparent;
+  box-shadow: none;
+}
+.reader-text-mode #content .source-word:is(:hover, .is-active-word, .is-structure),
+.reader-text-mode #content .source-sentence.is-selected {
+  text-decoration: underline dotted;
+  text-underline-offset: .22em;
+}
+.reader-text-mode #content .analysis-pane {
+  filter: grayscale(1);
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  padding-inline: 0;
+}
+.reader-text-mode .source-sentence.has-chat::after { content: none; }

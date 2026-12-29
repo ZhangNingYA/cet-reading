@@ -1049,13 +1049,32 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
       return bounds.bottom > 100 && bounds.top < window.innerHeight;
     }) ?? sentences[0];
   }
+  const plainActive = () => document.body.classList.contains('reader-text-mode');
+  const reader = target.closest('.reader-section');
+  function togglePlain() {
+    const mode = plainActive() ? 'intensive' : 'text';
+    reader?.querySelector<HTMLButtonElement>('[data-reader-mode="' + mode + '"]')?.click();
+  }
+  reader?.querySelector('[data-reader-mode="text"]')?.setAttribute('title', 'Alt + H 切换纯文字，Esc 或点击页边空白退出');
+  document.addEventListener('click', event => {
+    if (!plainActive() || !reader || !(event.target instanceof HTMLElement)) return;
+    if (event.target === document.body || event.target === reader || event.target.id === 'content') togglePlain();
+  }, { signal: controller.signal });
   const shortcutsKeydown = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || target.closest('[hidden]')) return;
+    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || target.closest('[hidden]')) return;
     const origin = event.target instanceof HTMLElement ? event.target : document.body;
     if (origin.isContentEditable || origin.closest('input, textarea, select, [role="textbox"], [role="combobox"], [role="dialog"], [aria-modal="true"]')) return;
+    if (event.altKey) {
+      if (event.key.toLowerCase() === 'h' && !event.shiftKey) {
+        event.preventDefault();
+        if (!event.repeat) togglePlain();
+      }
+      return;
+    }
     if (event.key === 'Escape') {
       if (sentenceChatElement) { closeSentenceChat(true); return; }
       if (panelOpen) dismiss();
+      else if (plainActive()) togglePlain();
       else if (document.documentElement.classList.contains('reading-fullscreen')) void toolbar.toggleFullscreen();
       return;
     }

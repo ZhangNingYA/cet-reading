@@ -363,7 +363,26 @@ async function loadPapers() {
     }
     libraryResults.setAttribute('aria-busy', 'false'); }
 }
-modeButtons.forEach((button) => button.addEventListener('click', () => { if (activePaper) openPaper(activePaper, button.dataset.readerMode); }));
+modeButtons.forEach(button => button.addEventListener('click', () => {
+  if (!activePaper) return;
+  const mode = button.dataset.readerMode;
+  if (mode === 'practice' || document.body.classList.contains('reading-practice')) {
+    void openPaper(activePaper, mode);
+    return;
+  }
+  // Switch presentation in place so analysis, selection and requests survive.
+  const plain = mode === 'text';
+  document.body.classList.toggle('reader-text-mode', plain);
+  try { localStorage.setItem(plainKey, String(plain)); } catch {}
+  for (const item of modeButtons) {
+    item.classList.toggle('active', item === button);
+    item.setAttribute('aria-pressed', String(item === button));
+  }
+  const url = new URL(location.href);
+  url.searchParams.set('mode', mode);
+  history.replaceState(history.state, '', url);
+  renderPager(activePaper, mode);
+}));
 retryPapers.addEventListener('click', loadPapers);
 function closeReader(writeHistory = true) {
   ++viewRequest; disposeIntensive?.(); disposeIntensive = null;
