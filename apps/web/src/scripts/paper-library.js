@@ -31,11 +31,6 @@ const yearFilters = document.querySelector('#catalog-years');
 const modeButtons = [...document.querySelectorAll('[data-reader-mode]')];
 const resumeCard = document.querySelector('#resume-card');
 const paperPager = document.querySelector('#paper-pager');
-const plainKey = 'cet-reading:plain:' + sectionSlug;
-function preferredMode(mode) {
-  try { if (mode === 'intensive' && localStorage.getItem(plainKey) === 'true') return 'text'; } catch {}
-  return readerMode(mode);
-}
 const positionKey = `cet-reading:last-position:${sectionSlug}`;
 const progressStore = createReadingProgressStore(apiBase, sectionSlug, positionKey);
 let allPapers = [];
@@ -45,7 +40,7 @@ let disposeIntensive = null;
 let viewRequest = 0;
 
 function readerMode(value) {
-  return value === 'practice' || value === 'text' ? value : 'intensive';
+  return value === 'practice' ? 'practice' : 'intensive';
 }
 function readPosition() { return progressStore.read(); }
 function savePosition(paper, mode, sectionId, sentenceId) {
@@ -86,7 +81,7 @@ function renderResumeCard() {
   copy.append(eyebrow, title, detail);
   const actions = document.createElement('div'); actions.className = 'resume-card-actions';
   const button = document.createElement('button'); button.type = 'button'; button.className = 'text-link resume-card-continue'; button.textContent = position.mode === 'practice' ? '继续做题 →' : '继续精读 →'; button.setAttribute('aria-label', `继续阅读${paper.title}`);
-  button.addEventListener('click', () => location.assign('?paper=' + encodeURIComponent(paper.id) + '&mode=' + (preferredMode(position.mode))));
+  button.addEventListener('click', () => location.assign('?paper=' + encodeURIComponent(paper.id) + '&mode=' + (readerMode(position.mode))));
   const clear = document.createElement('button'); clear.type = 'button'; clear.className = 'text-link resume-card-clear'; clear.textContent = '×'; clear.setAttribute('aria-label', '清除阅读记录'); clear.title = '清除阅读记录';
   clear.addEventListener('click', () => {
     void progressStore.clear();
@@ -199,7 +194,7 @@ function renderPager(paper, mode) {
       const caption = document.createElement('span'); caption.className = 'paper-pager-label'; caption.textContent = label;
       const title = document.createElement('strong'); title.textContent = item.title;
       button.append(caption, title);
-      button.addEventListener('click', () => openPaper(item, mode));
+      button.addEventListener('click', () => openPaper(item, readerMode(mode)));
       slot.append(button);
     } else {
       const empty = document.createElement('span'); empty.className = 'paper-pager-empty'; empty.textContent = label === '上一套' ? '已经是第一套试卷' : '已经是最后一套试卷'; slot.append(empty);
@@ -215,16 +210,13 @@ async function openPaper(summary, mode, writeHistory = true, loadedPaper = null)
     const paper = loadedPaper || (activePaper?.id === summary.id ? activePaper : await fetchPaper(summary.id));
     if (request !== viewRequest || paper.content_state !== 'local') return;
     activePaper = paper;
-    if (writeHistory) updateUrl(summary.id, mode);
+    if (writeHistory) updateUrl(summary.id, readerMode(mode));
     library.hidden = true; reader.hidden = false;
     document.body.classList.add('reader-page');
     document.body.classList.toggle('reader-text-mode', mode === 'text');
     modeButtons.forEach((button) => { button.classList.toggle('active', button.dataset.readerMode === mode); button.setAttribute('aria-pressed', String(button.dataset.readerMode === mode)); });
     readerTitle.textContent = paper.title;
     document.title = paper.title + ' · CET Reading';
-    if (mode !== 'practice') {
-      try { localStorage.setItem(plainKey, String(mode === 'text')); } catch {}
-    }
     bilingual.hidden = mode === 'practice';
     readerStatus.textContent = '';
     readerContent.replaceChildren();
@@ -329,13 +321,18 @@ async function loadPapers() {
   try {
     const params = new URLSearchParams(location.search);
     const directId = params.get('paper');
+    if (directId && params.get('mode') === 'text') {
+      const url = new URL(location.href);
+      url.searchParams.set('mode', 'intensive');
+      history.replaceState(history.state, '', url);
+    }
     const directRequest = directId
       ? fetch(`${apiBase}/api/papers/${encodeURIComponent(directId)}`).then(response => response.ok ? response.json() : null).catch(() => null)
       : Promise.resolve(null);
     const catalog = fetch(`${apiBase}/api/papers`)
       .then(response => response.ok ? response.json() : null).catch(() => null);
     const [directPaper] = await Promise.all([directRequest, progressStore.load()]);
-    const mode = params.has('mode') ? readerMode(params.get('mode')) : preferredMode('intensive');
+    const mode = readerMode(params.get('mode'));
     if (directPaper?.content_state === 'local') {
       allPapers = [directPaper];
       await openPaper(directPaper, mode, false, directPaper);
@@ -373,15 +370,10 @@ modeButtons.forEach(button => button.addEventListener('click', () => {
   // Switch presentation in place so analysis, selection and requests survive.
   const plain = mode === 'text';
   document.body.classList.toggle('reader-text-mode', plain);
-  try { localStorage.setItem(plainKey, String(plain)); } catch {}
   for (const item of modeButtons) {
     item.classList.toggle('active', item === button);
     item.setAttribute('aria-pressed', String(item === button));
   }
-  const url = new URL(location.href);
-  url.searchParams.set('mode', mode);
-  history.replaceState(history.state, '', url);
-  renderPager(activePaper, mode);
 }));
 retryPapers.addEventListener('click', loadPapers);
 function closeReader(writeHistory = true) {

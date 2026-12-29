@@ -496,7 +496,6 @@ el('toggleCompleteBtn').onclick = async () => {
 };
 
 function setupNewsMode() {
-  const key = 'cet-reading:plain:news';
   const buttons = document.querySelectorAll('#news-reader [data-reader-mode]');
   // Keep the current sentence, analysis and scroll position mounted.
   function apply(plain) {
@@ -507,15 +506,9 @@ function setupNewsMode() {
       button.setAttribute('aria-pressed', String(active));
     }
   }
-  let saved = false;
-  try { saved = localStorage.getItem(key) === 'true'; } catch {}
-  apply(saved);
+  apply(false);
   for (const button of buttons) {
-    button.addEventListener('click', () => {
-      const plain = button.dataset.readerMode === 'text';
-      apply(plain);
-      try { localStorage.setItem(key, String(plain)); } catch {}
-    });
+    button.addEventListener('click', () => apply(button.dataset.readerMode === 'text'));
   }
 }
 
