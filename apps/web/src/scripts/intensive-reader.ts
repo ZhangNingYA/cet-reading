@@ -28,6 +28,7 @@ type StudySection = {
 };
 type StudyPaper = {
   id: string;
+  title: string;
   content_kind: string;
   exam_level: string;
   source_url?: string;
