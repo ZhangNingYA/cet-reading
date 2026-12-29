@@ -417,10 +417,31 @@ body.reader-text-mode #content .reader-section {
   text-underline-offset: .22em;
 }
 .reader-text-mode #content .analysis-pane {
-  filter: grayscale(1);
-  border: none;
+  --accent: #222;
+  --accent-deep: #111;
+  --quiet: #666;
+  color: #222;
+  padding-inline: 0;
+}
+.reader-text-mode #content .analysis-pane,
+.reader-text-mode #content .analysis-pane :not(.waiting-dot) {
   background: transparent;
   box-shadow: none;
-  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+}
+.reader-text-mode #content .analysis-pane button {
+  color: #444;
+}
+.reader-text-mode #content .analysis-pane button:disabled {
+  color: #707070;
+}
+.reader-text-mode #content .analysis-pane button:is([aria-selected="true"], :enabled:hover, :focus-visible) {
+  color: #111;
+  text-decoration: underline;
+  text-underline-offset: .3em;
+}
+.reader-text-mode #content .analysis-pane .analysis-tab[aria-selected="true"] {
+  font-weight: 600;
 }
 .reader-text-mode .source-sentence.has-chat::after { content: none; }
