@@ -158,3 +158,13 @@ html.reading-fullscreen .reading-progress { top: 0; }
   .reading-room .reader-section { width: calc(100% - 32px); }
   .reading-mode-dot { display: none; }
 }
+
+
+/* Plain reading keeps intensive-reader interactions with a low-color presentation. */
+.reader-text-mode .reader-section, .reader-text-mode .reader-topline, .reader-text-mode .analysis-pane, .reader-text-mode .reading-instructions .section-instructions, .reader-text-mode .question-solving-analysis { background: #fff; }
+.reader-text-mode .reader-section, .reader-text-mode .reader-section * { color: #222; }
+.reader-text-mode .reader-section button, .reader-text-mode .reader-section a { color: #222; }
+.reader-text-mode .reader-section .source-sentence:hover, .reader-text-mode .reader-section .source-sentence.is-selected, .reader-text-mode .reader-section .source-sentence.is-resume-point, .reader-text-mode .reader-section .source-word:hover, .reader-text-mode .reader-section .source-word.is-active-word, .reader-text-mode .reader-section .source-word.is-structure { background: #f1f1f1; }
+.reader-text-mode .reader-section .mode-switch button.active, .reader-text-mode .reader-section .study-section-link[aria-current='page'] { color: #111; background: #f1f1f1; }
+.reader-text-mode .reader-section .reading-progress { background: #ddd; color: #222; }
+.reader-text-mode .reader-section .reading-progress::-webkit-progress-value, .reader-text-mode .reader-section .reading-progress::-moz-progress-bar { background: #222; }
