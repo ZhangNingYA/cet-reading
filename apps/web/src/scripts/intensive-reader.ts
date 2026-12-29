@@ -900,7 +900,10 @@ export function mountIntensive(paper: StudyPaper, apiBase: string, target: HTMLE
     progress.value = 0;
     const block = element('section', 'passage-section');
     block.dataset.sectionKind = section.kind;
-    if (!options.hideNavigation) block.append(element('h3', 'passage-title', section.title));
+    if (!options.hideNavigation) {
+      block.append(element('h3', 'passage-title', section.title));
+      if (isInitialSection && paper.title.trim() && !newsMode) block.append(element('h2', 'passage-article-title', paper.title));
+    }
     layout.classList.toggle('has-shared-section', Boolean(section.reference));
     if (section.reference) {
       block.append(createSharedSectionNotice(section.reference, 'intensive'));

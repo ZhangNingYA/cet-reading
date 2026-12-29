@@ -168,3 +168,6 @@ html.reading-fullscreen .reading-progress { top: 0; }
 .reader-text-mode .reader-section .mode-switch button.active, .reader-text-mode .reader-section .study-section-link[aria-current='page'] { color: #111; background: #f1f1f1; }
 .reader-text-mode .reader-section .reading-progress { background: #ddd; color: #222; }
 .reader-text-mode .reader-section .reading-progress::-webkit-progress-value, .reader-text-mode .reader-section .reading-progress::-moz-progress-bar { background: #222; }
+
+.reading-room .passage-article-title { margin: 0 0 18px; color: var(--ink); font-family: var(--reader-body-font); font-size: clamp(1.45rem, 2.8vw, 2rem); font-weight: 600; line-height: 1.35; letter-spacing: -.02em; }
+.reader-text-mode .reader-section .passage-article-title { color: #222; }
